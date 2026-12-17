@@ -7,7 +7,7 @@ Visiteur → https://picoport-demo.example.com/...
                   │
            Worker de routage
                   │
-          Tunnel « demo » ←── WebSocket sortant ── picoport http 8080 --name demo
+          Tunnel « demo » ←── 1 à 8 canaux ── picoport http 8080 --name demo
                   │                                          │
         Directory du compte                        http://127.0.0.1:8080
 ```
@@ -28,9 +28,9 @@ Le relais supprime les en-têtes de transport et les valeurs de routage fournies
 
 | Ressource | Limite de cette version |
 | --- | --- |
-| Échanges simultanés par tunnel | 32, y compris les WebSockets applicatifs |
+| Échanges simultanés par tunnel | 32 par canal, de 1 à 8 canaux, y compris les WebSockets applicatifs |
 | Corps d’une requête HTTP | 8 Mio, assemblé côté client avant l’appel local |
-| Réponse HTTP | Blocs de 64 Kio maximum. Avec le contrôle de débit négocié, chaque réponse dispose de sa propre fenêtre de 1 Mio |
+| Réponse HTTP | Blocs de 64 Kio maximum. Avec le contrôle de débit négocié, chaque réponse dispose de sa propre fenêtre de 64 Kio à 1 Mio |
 | Réponse bloquée | Le client libère l’échange après 120 s consécutives sans autorisation de transmettre alors que des données sont prêtes |
 | Message WebSocket applicatif | 1 Mio, texte ou binaire |
 | Attente des en-têtes | 30 s côté relais, à partir de l’ouverture de l’échange |
@@ -40,7 +40,11 @@ HTTP et WebSockets sont les protocoles pris en charge. La version actuelle ne pr
 
 Le délai de 120 s ne limite ni la durée totale de lecture ni l’attente de nouvelles données de l’origine. À chaque reprise du transfert, le compteur repart de zéro. Une longue pause peut nécessiter de relancer la lecture si le navigateur a cessé de recevoir la vidéo.
 
-Une page peut utiliser plusieurs places pour ses images et ses flux vidéo. Lorsque les 32 places sont occupées, le relais renvoie `503 Tunnel busy` aux nouvelles demandes. Comparer les mêmes requêtes à l’origine et à travers le tunnel pour distinguer cette saturation d’une erreur de l’application.
+Une page peut utiliser plusieurs places pour ses images et ses flux vidéo. Quatre places par tunnel restent accessibles aux requêtes qui ne sont ni des lectures par plage ni des lectures identifiées par le navigateur comme audio ou vidéo. Le relais met brièvement en attente les GET et HEAD sans corps. Si la file est pleine ou après 750 ms, il renvoie `503 Tunnel busy` avec `Retry-After: 1`. Une écriture n’est jamais rejouée. Comparer les mêmes requêtes à l’origine et à travers le tunnel pour distinguer cette saturation d’une erreur de l’application.
+
+La commande `picoport stats demo` renvoie des compteurs agrégés accessibles au propriétaire. Les crédits sont répartis par tours entre les adresses actives. Une adresse commune à plusieurs lecteurs partage les mêmes tours. Les adresses restent en mémoire le temps des échanges. Elles ne sont ni transmises à l’origine ni incluses dans les compteurs.
+
+Un groupe de canaux conserve un seul nom, mot de passe, bail et délai d’expiration. Le canal principal contrôle l’arrêt. Une coupure secondaire interrompt ses échanges en cours. Les autres continuent pendant les tentatives de rétablissement du client. Voir le [protocole](../protocol/README.md) et les [mesures de charge](load-testing.md).
 
 ## Arrêt et disponibilité
 

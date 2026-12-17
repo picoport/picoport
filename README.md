@@ -183,6 +183,8 @@ Alternatively, run `npx wrangler secret put PICOPORT_DOMAIN_TOKEN` with an exist
 | `picoport https 8443 --name studio` | Connect to a TLS origin with a trusted certificate valid for `127.0.0.1`. |
 | `picoport http 5173 --ttl 2h --password` | Protect the session with a visitor password and expire it after two hours. |
 | `picoport list` | List active sessions on all your machines. |
+| `picoport http 8080 --name demo --connections 4` | Open four parallel relay connections under one URL. |
+| `picoport stats demo` | Read private, aggregate JSON counters for an active session you own. |
 | `picoport stop demo` / `picoport stop --all` | Stop a session or every active session on your account. |
 | `picoport login` / `picoport whoami` / `picoport logout` | Store, verify or forget the local token for the selected relay. |
 
@@ -201,7 +203,17 @@ Tokens are stored in plaintext per control origin in a file with private permiss
 
 Cloudflare terminates TLS and the relay handles request contents. Only onboard trusted people. Each open tunnel keeps a Durable Object active even while idle. Reserved names count toward [zone limits](https://developers.cloudflare.com/workers/platform/limits/#routes-and-domains).
 
-HTTP and WebSockets are supported, including streaming HTTP responses. The relay limits each tunnel to 32 concurrent exchanges, requests to 8 MiB each and WebSocket messages to 1 MiB. Raw TCP is outside this version's scope.
+HTTP and WebSockets are supported, including streaming HTTP responses. Each request body is limited to 8 MiB and each WebSocket message to 1 MiB. Raw TCP is outside this version's scope.
+
+### Serving several viewers
+
+Start with the default single connection. Each channel handles 32 simultaneous exchanges, including application WebSockets. The relay reserves four slots across the tunnel for traffic other than range requests and browser media reads. One viewer can hold multiple exchanges. A page playing four videos at once may also need scripts, posters and images.
+
+If the tunnel is full while the local connection has upload bandwidth to spare, try `--connections 2` or `--connections 4`. The client accepts 1–8 connections. Upgrade the Worker first. Older relays work with a single connection. Closing the primary ends the whole session. A lost secondary can interrupt its own requests while the other connections continue.
+
+Use `picoport stats demo` to watch `active`, `capacity`, `waiting`, `rejected` and `stalled`. Counters reset on reconnect. An abandoned HTTP response can hold a slot until the cancellation reaches the relay or the 120-second blocked-reader guard fires. Long pauses may require a reload.
+
+See the [load test and measured limits](docs/load-testing.md) to model an upload budget and a specific page. More channels share the same upstream connection.
 
 ## Troubleshooting
 
@@ -212,6 +224,7 @@ HTTP and WebSockets are supported, including streaming HTTP responses. The relay
 | New name does not resolve | Keep the tunnel open while DNS and TLS propagate. Early lookups can leave a negative result in the resolver cache. |
 | `502` | Test the origin directly on `127.0.0.1` with the selected protocol and port. |
 | `503` on startup | Check fixed hosts, permissions, quotas and DNS conflicts. |
+| `503 Tunnel busy` while browsing | Check session counters, retry safe reads after the indicated delay, and compare the origin directly. Avoid retrying writes automatically. |
 
 ## Development
 

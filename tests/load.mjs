@@ -367,7 +367,11 @@ async function stage(viewers, tunnel, visit, stats, metrics) {
     overlapSeconds: seconds - rampMs / 1000,
     actualOverlapSeconds: round(actualOverlapSeconds),
     healthy,
-    passed: healthy === viewers && assets.every((a) => a.ok) && recovered,
+    passed:
+      healthy === viewers &&
+      actualOverlapSeconds > 0 &&
+      assets.every((a) => a.ok) &&
+      recovered,
     streams: streams.length,
     targetMbps: 15.5 * viewers,
     targetAverageMbps: round(
