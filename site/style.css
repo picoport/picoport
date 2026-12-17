@@ -76,7 +76,7 @@ h1 { font-size: clamp(3rem, 5.95vw, 5.65rem); line-height: .98; letter-spacing: 
 h1 span { color: #eb5a2a; position: relative }
 h1 svg { position: absolute; width: 105%; left: -1%; bottom: -.032em; transform: rotate(-1deg); color: #ff8248 }
 .intro p { margin: 1.4em 0; font-size: clamp(1.05rem, 1.5vw, 1.38rem); line-height: 1.45; max-width: 24em; letter-spacing: -.014em; text-wrap: balance }
-.art { width: 62%; position: absolute; bottom: calc(-1 * var(--tide) * .46); left: 46.5%; pointer-events: none }
+.art { display: block; width: 62%; position: absolute; bottom: calc(-1 * var(--tide) * .46); left: 46.5%; pointer-events: none }
 .art img { width: 100%; height: auto; display: block }
 .terminal { background: var(--ink); color: #f9f8ec; position: relative; border-radius: 17px }
 .example { width: fit-content; padding: 1.24em 4.3em 1.24em 1.4em; box-shadow: 0 5px #0f2c4117; font-size: clamp(.92rem, 1.27vw, 1.27rem); line-height: 1.4 }

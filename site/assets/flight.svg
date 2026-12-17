@@ -1,5 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="740" height="640" viewBox="0 0 740 640" fill="none">
-  <title>Picoport flies through a portal above the coast</title>
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="740" height="640" viewBox="0 0 740 640" fill="none" role="img" aria-labelledby="name description">
+  <title id="name">Picoport in flight</title>
+  <desc id="description">The Picoport penguin flies through an orange portal, its turquoise scarf fluttering in the wind.</desc>
+  <!-- Copyright 2026 LazyLuigi · SPDX-License-Identifier: GPL-3.0-only -->
+  <style>
+    /* Six-second loop. The base drawing is complete with all animation disabled. */
+    @media (prefers-reduced-motion: no-preference) {
+      #flight { transform-origin: 437px 240px; animation: glide 3s ease-in-out infinite; }
+      #near-wing { transform-origin: 192px 133px; animation: near 3s ease-in-out infinite; }
+      #far-wing  { transform-origin: 268px 142px; animation: far 3s ease-in-out infinite; }
+      #feet { transform-origin: 173px 162px; animation: feet 1.5s ease-in-out infinite; }
+      #eyes { transform-origin: 249px 94px; animation: blink 6s ease-in-out infinite; }
+      #long-tail { transform-origin: 171px 107px; animation: tail 1.5s ease-in-out infinite; }
+      #short-tail { transform-origin: 171px 103px; animation: tip 1s ease-in-out -.17s infinite; }
+      #long-tail .cloth { animation: billow 1.5s ease-in-out -.27s infinite; }
+      #short-tail .cloth { animation: ripple 1s ease-in-out -.32s infinite; }
+      #orbit { animation: loop 6s linear infinite; }
+      #wave { transform-origin: -58px 41px; animation: surge 3s ease-out infinite; }
+      .dash { animation: jet 1s linear infinite; }
+      #dash-b { animation-delay: -.55s; }
+      #dash-c { animation-delay: -.23s; animation-duration: .75s; }
+      #dash-d { animation-delay: -.69s; animation-duration: 1.2s; }
+      .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 3s ease-in-out infinite; }
+      .spark:nth-of-type(even) { animation-delay: -1.35s; }
+      .spark:nth-of-type(3n) { animation-delay: -2.2s; }
+    }
+    /* The embedding page can also request a static drawing via flight.svg#still. */
+    #still:target * { animation: none !important; }
+    @keyframes glide {
+      0%,100% { transform: translate(-4px,6px) rotate(1.25deg); }
+      48% { transform: translate(4px,-10px) rotate(-1.5deg); }
+    }
+    @keyframes near { 0%,100% {transform: rotate(-6deg)} 42% {transform: rotate(5deg)} }
+    @keyframes far  { 0%,100% {transform: rotate(-6deg)} 55% {transform: rotate(8deg)} }
+    @keyframes feet { 0%,100% {transform: rotate(2deg)} 50% {transform: rotate(-2.5deg)} }
+    @keyframes blink {
+      0%,33%,36.3%,85%,88.7%,100% {transform: scaleY(1)}
+      34.6%,86.7% {transform: scaleY(.11)}
+    }
+    @keyframes tail { 0%,100% {transform: rotate(-5deg)} 50% {transform: rotate(5.5deg)} }
+    @keyframes tip  { 0%,100% {transform: rotate(4deg)} 50% {transform: rotate(-5deg)} }
+    @keyframes billow {
+      0%,100% { d: path("M177 98C152 104 131 78 100 92L116 103L104 118C132 106 149 131 174 122Z"); }
+      50% { d: path("M177 98C152 86 135 104 101 86L112 104L99 112C128 131 149 108 174 122Z"); }
+    }
+    @keyframes ripple {
+      0%,100% { d: path("M181 98C162 83 163 62 130 58L138 73L122 78C146 83 146 108 174 112Z"); }
+      50% { d: path("M181 98C155 92 157 81 123 52L130 70L112 68C137 97 147 105 174 112Z"); }
+    }
+    @keyframes loop { to { stroke-dashoffset: -1123; } }
+    @keyframes surge {
+      0% { transform: scale(.2); opacity: 0; }
+      37% { opacity: .38; }
+      93%,100% { transform: scale(1); opacity: 0; }
+    }
+    @keyframes jet {
+      0% { stroke-dashoffset: 28; opacity: 0; }
+      24% { opacity: .93; }
+      70% { opacity: .95; }
+      100% { stroke-dashoffset: -158; opacity: 0; }
+    }
+    @keyframes twinkle {
+      0%,55%,100% { transform: scale(1); }
+      69% { transform: scale(.70); }
+      84% { transform: scale(1.13); }
+    }
+  </style>
   <defs>
     <linearGradient id="feathers" x2=".35" y2="1">
       <stop stop-color="#213d5a"/><stop offset="1" stop-color="#102238"/>
@@ -15,9 +80,19 @@
     <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
       <circle r="1.25" cx="3" cy="3" fill="#16344a" opacity=".23"/>
     </pattern>
+    <path id="wrap" d="M173 88Q178 83 183 89C203 111 228 128 254 128Q270 128 280 118Q286 113 285 123C283 142 270 152 252 153C213 154 178 132 160 113Q156 108 161 102Z"/>
+    <clipPath id="hem"><use href="#wrap"/></clipPath>
+    <!-- The trails can never extend past the inner lip of the portal. -->
+    <clipPath id="inside">
+      <ellipse cx="312" cy="265" rx="134" ry="184" transform="rotate(26 312 265)"/>
+    </clipPath>
+    <linearGradient id="mint-beam" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#50ecd0" stop-opacity=".15"/><stop offset=".36" stop-color="#55e4d4"/><stop offset="1" stop-color="#abfff2"/>
+    </linearGradient>
+    <linearGradient id="amber-beam" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#ff933b" stop-opacity=".12"/><stop offset=".39" stop-color="#ffaf47"/><stop offset="1" stop-color="#ffe394"/>
+    </linearGradient>
   </defs>
-
-  <!-- Morning sky -->
   <g stroke-linecap="round" stroke-linejoin="round">
     <g fill="#fffefa" stroke="#90cfc6" stroke-width="2.4">
       <path d="M435 182q4-22 39-22c-4-22 18-38 44-27 21-70 116-40 105 13q28-3 31 16 24-1 35 20Z"/>
@@ -26,68 +101,123 @@
     <path d="M548 188h89m15 0h19M59 379h95M77 386h28m435-260q9-14 25-14" stroke="#90cfc6" stroke-width="2.2"/>
     <path d="M38 193c58 15 128-7 121-47-10-49-91 18 2 36l113 12" stroke="#328c8f" stroke-width="3" stroke-dasharray="7 12"/>
     <g stroke="#11283f" stroke-width="3">
-      <use href="#glint" transform="translate(201 74) scale(1.05)" fill="#ffb342"/>
-      <use href="#glint" transform="translate(638 342) scale(1.25)" fill="#ffc047"/>
-      <use href="#glint" transform="translate(539 60) scale(.73)" fill="#52dac5"/>
-      <use href="#glint" transform="translate(98 265) scale(.72)" fill="#ff8849"/>
-      <use href="#glint" transform="translate(451 450) scale(.75)" fill="#ff8d4a"/>
+      <g class="spark"><use href="#glint" transform="translate(201 74) scale(1.05)" fill="#ffb342"/></g>
+      <g class="spark"><use href="#glint" transform="translate(638 342) scale(1.25)" fill="#ffc047"/></g>
+      <g class="spark"><use href="#glint" transform="translate(539 60) scale(.73)" fill="#52dac5"/></g>
+      <g class="spark"><use href="#glint" transform="translate(98 265) scale(.72)" fill="#ff8849"/></g>
+      <g class="spark"><use href="#glint" transform="translate(451 450) scale(.75)" fill="#ff8d4a"/></g>
     </g>
     <g stroke="#11283f" stroke-width="2.8" fill="#4dd8c2">
       <circle cx="132" cy="85" r="4"/><circle cx="672" cy="247" r="5"/><circle cx="557" cy="395" r="4.3"/>
     </g>
-    <g fill="#ff7b37"><circle cx="511" cy="99" r="5"/><circle cx="142" cy="434" r="5"/><circle cx="609" cy="90" r="3.5"/></g>
-
-    <!-- Tunnel -->
-    <g transform="translate(333 265) rotate(26)">
-      <ellipse rx="186" ry="239" stroke="#ffb975" stroke-dasharray="84 23 26 12 140 298 34 140 6 62 68 200 65 270" stroke-width="3"/>
-      <ellipse rx="167" ry="218" cx="-12" cy="9" stroke="#0c2036" stroke-width="6" fill="#e7562f"/>
-      <ellipse rx="167" ry="218" stroke="#102238" stroke-width="6" fill="#ff7c37"/>
-      <ellipse rx="151" ry="202" fill="#ffb341" stroke="#ffdc72" stroke-width="5"/>
-      <ellipse rx="138" ry="188" fill="url(#tunnel)" stroke="#0b2031" stroke-width="6"/>
-      <path d="M-91 143C-177 46-116-168-5-178" stroke="#ff9850" stroke-width="7"/>
-      <path d="M-92 168Q-144 120-155 27M52 195Q88 177 107 151M-50-197l-13 6" stroke="#fff0b6" stroke-width="6"/>
-      <ellipse rx="112" ry="162" stroke="#326279" stroke-width="3"/>
-      <ellipse rx="91" ry="138" stroke="#357282" stroke-dasharray="306 30" stroke-width="2.5"/>
-      <ellipse rx="68" ry="110" stroke="#2f566e" stroke-width="2.5"/>
-      <ellipse rx="47" ry="80" stroke="#244660" stroke-width="3"/>
-      <g fill="#7efae1"><use href="#glint" transform="translate(-60 -98) scale(.57)"/><use href="#glint" transform="translate(3 126) scale(.5)"/><circle cx="-24" cy="-143" r="3"/><circle cx="-95" cy="75" r="4"/></g>
-      <g fill="#ffdf91"><circle cx="-80" cy="-30" r="4.5"/><circle cx="4" cy="-104" r="3"/><circle cx="-59" cy="119" r="3.5"/></g>
+    <g fill="#ff7b37"><circle cx="559" cy="105" r="5"/><circle cx="142" cy="434" r="5"/><circle cx="609" cy="90" r="3.5"/></g>
+    <!-- Inset tunnel. Rear wall, travelling light, then the solid front rim. -->
+    <g id="portal">
+      <g transform="translate(312 265) rotate(26)">
+        <ellipse rx="186" ry="239" stroke="#ffb975" stroke-dasharray="84 23 26 12 140 298 34 140 6 62 68 200 65 270" stroke-width="3"/>
+        <ellipse rx="167" ry="218" cx="-12" cy="9" stroke="#0c2036" stroke-width="6" fill="#e7562f"/>
+        <ellipse rx="167" ry="218" stroke="#102238" stroke-width="6" fill="#ff7c37"/>
+        <ellipse rx="151" ry="202" fill="#ffb341" stroke="#ffdc72" stroke-width="5"/>
+        <ellipse rx="138" ry="188" fill="url(#tunnel)" stroke="#0b2031" stroke-width="6"/>
+      </g>
+      <g clip-path="url(#inside)">
+        <g transform="translate(312 265) rotate(26)" stroke-width="2.6">
+          <ellipse cx="-11" cy="7" rx="115" ry="160" stroke="#325a73"/>
+          <ellipse cx="-28" cy="18" rx="89" ry="129" stroke="#306681"/>
+          <ellipse cx="-40" cy="27" rx="66" ry="99" stroke="#28546d"/>
+          <ellipse cx="-52" cy="36" rx="42" ry="65" stroke="#254960"/>
+          <ellipse cx="-58" cy="41" rx="22" ry="38" stroke="#244257"/>
+          <ellipse id="wave" rx="126" ry="178" stroke="#69ecdb" opacity="0"/>
+        </g>
+        <g fill="#7efae1">
+          <use href="#glint" transform="translate(323 134) scale(.60)"/>
+          <use href="#glint" transform="translate(251 367) scale(.5)"/>
+          <circle cx="358" cy="119" r="3"/><circle cx="209" cy="315" r="4"/>
+        </g>
+        <g fill="#ffdf91">
+          <circle cx="237" cy="187" r="4.5"/><circle cx="294" cy="109" r="3"/><circle cx="281" cy="379" r="3.5"/>
+        </g>
+        <g id="wake">
+          <g fill="url(#mint-beam)">
+            <path d="M199 246Q256 229 346 212L349 223Q277 228 199 246Z"/>
+            <path d="M186 278Q248 260 334 253L338 266Q257 266 186 278Z"/>
+            <path d="M209 337Q271 309 357 292L359 303Q287 313 209 337Z"/>
+          </g>
+          <g fill="url(#amber-beam)">
+            <path d="M186 261L319 238 320 246Z"/>
+            <path d="M185 305L301 276 303 284Z"/>
+          </g>
+          <g stroke-dasharray="28 158" stroke-width="4.25">
+            <path class="dash" id="dash-a" stroke="#9effee" d="M185 249Q247 232 330 221"/>
+            <path class="dash" id="dash-b" stroke="#fff1bc" d="M183 305Q249 289 312 277"/>
+            <path class="dash" id="dash-c" stroke="#71f3e4" d="M190 279Q247 267 336 257"/>
+            <path class="dash" id="dash-d" stroke="#fff1bc" d="M202 342Q280 310 339 302"/>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(312 265) rotate(26)">
+        <path d="M-91 143C-177 46-116-168-5-178" stroke="#ff9850" stroke-width="7"/>
+        <path d="M-92 168Q-144 120-155 27M52 195Q88 177 107 151M-50-197l-13 6" stroke="#fff0b6" stroke-width="6"/>
+        <ellipse id="orbit" rx="153" ry="204" stroke="#fff6bb" stroke-width="5" stroke-dasharray="63 12 8 1040"/>
+      </g>
     </g>
-    <path d="m138 233 125 15m-155 40 127 1m-28 41 92-19" stroke="#122339" stroke-width="12"/>
-    <path d="m138 233 125 15m-155 40 127 1m-28 41 92-19" stroke="#69eacb" stroke-width="6"/>
-    <path d="m193 273 35 1m-93 37 53-4m-37 33 25-5" stroke="#ffb12f" stroke-width="5"/>
-    <g transform="translate(408 245) rotate(-5) scale(1.91) translate(-219 -123)">
-      <!-- A flying penguin -->
-  <g stroke="#08172a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M164 131Q123 133 119 146q-2 7 11 9-5 10 10 8l26-7" fill="#ff983b"/>
-    <path d="M191 172q-37 25-23 32 6 3 13-2 1 11 13 2l21-24" fill="#ffae46"/>
-    <path d="M259 126c47 2 65-35 77-29 12 9-19 64-80 65" fill="url(#feathers)"/>
-    <path d="M202 113c-34 7-44-35-97-23l18 13-15 12c37-11 61 30 88 16" fill="#3fd7bc"/>
-    <path d="M197 114c-25-1-53-4-63-31l20-1 4-16q19 32 54 35" fill="#63f5d2"/>
-    <path d="M180 94c-20 8-38 27-40 48-3 30 21 51 59 51 37 0 73-25 81-66 16-22 9-59-14-74-22-15-56-14-74 7-9 10-12 23-12 34Z" fill="url(#feathers)"/>
-    <path d="M179 155q14-34 64-29l31 10c-9 29-39 52-73 54-22 0-30-10-22-35Z" fill="url(#snow)" stroke="none"/>
-    <path d="M199 110c-6-27 4-44 20-46q15-2 23 14 6-16 20-15c16 2 24 26 21 46-3 23-26 35-49 30-19-4-31-14-35-29Z" fill="url(#snow)" stroke="none"/>
-    <path d="M178 101c16 14 54 32 91 31l-6 15c-43 2-77-17-97-33Z" fill="#60f4d0"/>
-    <path d="M186 128c-26 4-54 49-41 56 10 8 52-25 54-46" fill="url(#feathers)"/>
-    <path d="M159 160q11-16 25-21" fill="none" stroke="#4b6a87" stroke-width="4"/>
-    <path d="M246 107q15-13 34-2-11 15-23 12Z" stroke-width="3.5" fill="#ffb446"/>
-  </g>
-  <g fill="#071829">
-    <ellipse cx="229" cy="96" rx="7" ry="10"/>
-    <ellipse cx="269" cy="90" rx="5.5" ry="8.5"/>
-  </g>
-  <circle cx="231" cy="92" r="2.6" fill="white"/>
-  <circle cx="270" cy="87" r="2.1" fill="white"/>
-  <ellipse cx="216" cy="111" rx="8" ry="4" fill="#ffa18c"/>
-    </g>
-    <g stroke="#12283d" stroke-width="4">
-      <path d="m582 175 11-27m7 39 28-23m-17 42 17-4"/>
+    <!-- The whole bird has one flight path. Joints stay local to each part. -->
+    <g id="launch">
+      <g id="flight">
+        <g transform="translate(437 240) rotate(-6) scale(1.84) translate(-219 -123)">
+          <g stroke="#08172a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+            <g id="feet">
+              <path d="M164 131Q123 133 119 146q-2 7 11 9-5 10 10 8l26-7" fill="#ff983b"/>
+              <path d="M191 172q-37 25-23 32 6 3 13-2 1 11 13 2l21-24" fill="#ffae46"/>
+            </g>
+            <g id="far-wing">
+              <path d="M317 85l4-13m8 16 11-10m4 14 8-1" stroke="#12283d" stroke-width="2.3" fill="none"/>
+              <path d="M259 126c47 2 65-35 77-29 12 9-19 64-80 65" fill="url(#feathers)"/>
+              <path d="M298 123q12-4 22-13" stroke="#41607b" stroke-width="3.6"/>
+            </g>
+            <!-- Two separately hinged scarf ends behind the neck. -->
+            <g id="long-tail">
+              <path class="cloth" fill="#2ed1b6" d="M177 98C152 104 131 78 100 92L116 103L104 118C132 106 149 131 174 122Z"/>
+            </g>
+            <g id="short-tail">
+              <path class="cloth" fill="#61f4d0" d="M181 98C162 83 163 62 130 58L138 73L122 78C146 83 146 108 174 112Z"/>
+            </g>
+            <path id="body" d="M180 94c-20 8-38 27-40 48-3 30 21 51 59 51 37 0 73-25 81-66 16-22 9-59-14-74-22-15-56-14-74 7-9 10-12 23-12 34Z" fill="url(#feathers)"/>
+            <g stroke="none">
+              <path d="M179 155q14-34 64-29l31 10c-9 29-39 52-73 54-22 0-30-10-22-35Z" fill="url(#snow)"/>
+              <path d="M199 110c-6-27 4-44 20-46q15-2 23 14 6-16 20-15c16 2 24 26 21 46-3 23-26 35-49 30-19-4-31-14-35-29Z" fill="url(#snow)"/>
+              <path d="M191 133C217 151 247 160 269 146L263 155C234 171 201 152 190 144Z" fill="#bed4e1"/>
+            </g>
+            <g id="near-wing">
+              <path d="M187 124c-25 4-55 52-42 60 12 8 55-25 55-48q0-12-13-12Z" fill="url(#feathers)"/>
+              <path d="M159 160q11-16 25-21" fill="none" stroke="#4b6a87" stroke-width="4"/>
+            </g>
+            <!-- One continuous collar. Both sides wrap beyond the outline. -->
+            <g id="collar">
+              <use href="#wrap" fill="#60f4d0" stroke="none"/>
+              <g clip-path="url(#hem)" stroke="none">
+                <path d="M157 100C182 128 218 146 253 145Q275 144 287 123L286 154 249 164 160 137Z" fill="#24c6ae"/>
+                <path d="M169 99Q175 90 181 92C203 113 232 133 259 130Q228 140 182 101Q176 96 169 99Z" fill="#b4ffea"/>
+                <path d="M190 99Q169 107 169 128M196 104Q175 113 176 129" stroke="#0c978e" stroke-width="2.4" opacity=".65"/>
+              </g>
+              <use href="#wrap"/>
+            </g>
+            <path d="M246 107q15-13 34-2-11 15-23 12Z" stroke-width="3.5" fill="#ffb446"/>
+          </g>
+          <g id="eyes" fill="#071829">
+            <ellipse cx="229" cy="96" rx="7" ry="10"/>
+            <ellipse cx="269" cy="90" rx="5.5" ry="8.5"/>
+            <circle cx="231" cy="92" r="2.6" fill="white"/>
+            <circle cx="270" cy="87" r="2.1" fill="white"/>
+          </g>
+          <ellipse cx="216" cy="107.3" rx="7.5" ry="3.7" fill="#ffa18c"/>
+        </g>
+      </g>
     </g>
     <g fill="#3fd7bc" stroke="#0b2036" stroke-width="3.5">
-      <use href="#glint" transform="translate(173 394) scale(1.25)"/>
-      <use href="#glint" transform="translate(490 411) scale(.62)"/>
+      <g class="spark"><use href="#glint" transform="translate(144 394) scale(1.25)"/></g>
+      <g class="spark"><use href="#glint" transform="translate(490 411) scale(.62)"/></g>
     </g>
-
     <!-- Coastal silhouettes and lighthouse -->
     <g stroke="#224459" stroke-width="3.8">
       <use href="#bird" transform="translate(92 457) scale(.78)"/>
