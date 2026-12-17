@@ -13,6 +13,7 @@ for (const label of ["picoport", "xpo"])
     { timeout: 15000 },
     async (t) => {
       const token = randomBytes(32).toString("base64url");
+      const other = randomBytes(32).toString("base64url");
       const authorization = "Bearer " + token;
       const service = label + "-relay";
       const bindings = Object.fromEntries(
@@ -22,6 +23,7 @@ for (const label of ["picoport", "xpo"])
           HOSTS: "player",
           USERS: JSON.stringify({
             team: createHash("sha256").update(token).digest("hex"),
+            other: createHash("sha256").update(other).digest("hex"),
           }),
           ACCOUNT_ID: "account",
           ZONE_ID: "zone",
@@ -54,6 +56,7 @@ for (const label of ["picoport", "xpo"])
           name: service,
           scriptPath: "dist/index.js",
           compatibilityDate: "2026-09-01",
+          compatibilityFlags: ["enable_request_signal"],
           bindings,
           outboundService,
           durableObjects: {
@@ -64,11 +67,14 @@ for (const label of ["picoport", "xpo"])
       );
       t.after(() => mf.dispose());
       const control = "https://" + label + ".example.org";
-      const open = async (name) => {
+      const connect = (name, headers) => {
         const path = "/v1/connect" + (name ? "?name=" + name : "");
-        const res = await mf.dispatchFetch(control + path, {
-          headers: { authorization, upgrade: "websocket" },
+        return mf.dispatchFetch(control + path, {
+          headers: { authorization, upgrade: "websocket", ...headers },
         });
+      };
+      const open = async (name, headers = {}) => {
+        const res = await connect(name, headers);
         assert.equal(res.status, 101);
         const ws = res.webSocket;
         const ready = new Promise((resolve) =>
@@ -135,6 +141,61 @@ for (const label of ["picoport", "xpo"])
       });
       assert.equal((await mf.dispatchFetch(player.url + "/v1/me")).status, 204);
       player.ws.close();
+      const flow = { "x-picoport-flow-control": "1" };
+      const multi = { ...flow, "x-picoport-connections": "2" };
+      const metrics = async () =>
+        (
+          await mf.dispatchFetch(control + "/v1/sessions/player/metrics", {
+            headers: { authorization },
+          })
+        ).json();
+      for (let i = 0; i < 50 && (await metrics()).channels; i++)
+        await sleep(20);
+      assert.equal(
+        (await connect("player", { "x-picoport-connections": "2" })).status,
+        400,
+      );
+      assert.equal(
+        (await connect("player", { ...flow, "x-picoport-connections": "9" }))
+          .status,
+        400,
+      );
+      const primary = await open("player", multi);
+      assert.equal(primary.connections, 2);
+      assert.match(primary.join, /^[0-9a-f-]{36}$/);
+      const join = { ...flow, "x-picoport-join": primary.join };
+      assert.equal(
+        (await connect("player", { ...join, authorization: "Bearer " + other }))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await connect("player", { ...join, "x-picoport-join": "invalid" }))
+          .status,
+        403,
+      );
+      assert.equal((await connect("other", join)).status, 403);
+      const secondary = await open("player", join);
+      assert.equal(secondary.join, undefined);
+      assert.equal(secondary.url, primary.url);
+      assert.equal((await connect("player", join)).status, 409);
+      assert.equal((await metrics()).channels, 2);
+      secondary.ws.close();
+      for (let i = 0; i < 50 && (await metrics()).channels !== 1; i++)
+        await sleep(20);
+      assert.equal((await metrics()).channels, 1);
+      const replacement = await open("player", join);
+      assert.equal((await metrics()).channels, 2);
+      primary.ws.close();
+      for (let i = 0; i < 50 && (await metrics()).channels; i++)
+        await sleep(20);
+      assert.equal((await metrics()).error, "Offline");
+      const next = await open("player", multi);
+      assert.notEqual(next.join, primary.join);
+      assert.equal((await connect("player", join)).status, 403);
+      replacement.ws.close();
+      next.ws.close();
+      assert.deepEqual(calls, []);
       const demo = await open("demo");
       demo.ws.close();
       const generated = await open();

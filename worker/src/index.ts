@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { Bridge, MAX_BODY } from "./bridge.ts";
+import { type Bridge, MAX_BODY } from "./bridge.ts";
+import { Pool } from "./pool.ts";
 import {
   allowed,
   type Bindings,
@@ -19,12 +20,16 @@ const INTERNAL = "x-picoport-connect";
 const LEASE = 15000;
 const REAP = 60000;
 
+type Channel = { socket: WebSocket; bridge: Bridge; lastPing: number };
+
 type Session = Connection & {
   id: string;
   started: number;
-  lastPing: number;
-  socket: WebSocket;
-  bridge: Bridge;
+  primary: Channel;
+  channels: Set<Channel>;
+  pool: Pool;
+  connections: number;
+  join?: string;
   timer?: ReturnType<typeof setTimeout>;
 };
 
@@ -55,10 +60,14 @@ export class Tunnel extends DurableObject<Bindings> {
   async fetch(req: Request): Promise<Response> {
     const control = req.headers.get(INTERNAL);
     if (control) {
-      return this.attachClient(
-        JSON.parse(control),
-        req.headers.get("x-picoport-flow-control") === "1",
-      );
+      const config: Connection = JSON.parse(control);
+      const flow = req.headers.get("x-picoport-flow-control") === "1";
+      const join = req.headers.get("x-picoport-join");
+      if (join !== null) return this.join(config, join, flow);
+      const n = req.headers.get("x-picoport-connections") ?? "1";
+      if (!/^[1-8]$/.test(n) || (!flow && n !== "1"))
+        return error(400, "Invalid channel count");
+      return this.attachClient(config, flow, Number(n));
     }
     const s = this.live();
     if (!s || this.connecting) return error(404, "Offline");
@@ -71,7 +80,12 @@ export class Tunnel extends DurableObject<Bindings> {
       });
     }
     if (s !== this.live()) return error(404, "Offline");
-    return s.bridge.forward(req, s.url, !!s.password);
+    return s.pool.forward(req);
+  }
+
+  metrics(user: string) {
+    const s = this.live();
+    return s && s.user === user ? s.pool.snapshot() : null;
   }
 
   inspect(user: string, id: string) {
@@ -91,7 +105,8 @@ export class Tunnel extends DurableObject<Bindings> {
     const s = this.session;
     if (
       s &&
-      (Date.now() >= this.deadline(s) || s.socket.readyState !== WebSocket.OPEN)
+      (Date.now() >= this.deadline(s) ||
+        s.primary.socket.readyState !== WebSocket.OPEN)
     ) {
       this.close(s, "Expired");
     }
@@ -100,7 +115,7 @@ export class Tunnel extends DurableObject<Bindings> {
 
   private deadline(s: Session) {
     return Math.min(
-      s.lastPing + LEASE,
+      s.primary.lastPing + LEASE,
       s.ttl ? s.started + s.ttl * 1000 : Infinity,
     );
   }
@@ -108,9 +123,20 @@ export class Tunnel extends DurableObject<Bindings> {
   private watch(s: Session) {
     s.timer = setTimeout(
       () => {
-        if (s === this.live()) this.watch(s);
+        if (s !== this.live()) return;
+        const now = Date.now();
+        for (const c of s.channels) {
+          if (
+            c !== s.primary &&
+            (c.lastPing + LEASE <= now ||
+              c.socket.readyState !== WebSocket.OPEN)
+          )
+            this.drop(s, c, "Expired");
+        }
+        s.pool.tick(now);
+        this.watch(s);
       },
-      Math.max(1, this.deadline(s) - Date.now()),
+      Math.max(1, Math.min(5000, this.deadline(s) - Date.now())),
     );
   }
 
@@ -118,8 +144,9 @@ export class Tunnel extends DurableObject<Bindings> {
     if (s !== this.session) return;
     this.session = undefined;
     if (s.timer !== undefined) clearTimeout(s.timer);
-    s.bridge.disconnect();
-    s.socket.close(code, reason);
+    s.pool.close();
+    for (const channel of s.channels) channel.socket.close(code, reason);
+    s.channels.clear();
     this.ctx.waitUntil(
       this.env.DIRECTORY.getByName(s.user).forget({ name: s.name, id: s.id }),
     );
@@ -128,8 +155,100 @@ export class Tunnel extends DurableObject<Bindings> {
     }
   }
 
-  private async attachClient(config: Connection, flowControl: boolean) {
-    const { user, name, url, temporary } = config;
+  private drop(s: Session, c: Channel, reason: string, code = 1000) {
+    if (s !== this.session || !s.channels.has(c)) return;
+    if (c === s.primary) return this.close(s, reason, code);
+    s.channels.delete(c);
+    s.pool.detach(c.bridge);
+    c.socket.close(code, reason);
+  }
+
+  private listen(s: Session, c: Channel) {
+    s.channels.add(c);
+    c.socket.addEventListener("close", () => this.drop(s, c, "Disconnected"));
+    c.socket.addEventListener("error", () =>
+      this.drop(s, c, "Connection error", 1011),
+    );
+    c.socket.addEventListener("message", ({ data }) => {
+      if (s !== this.live() || !s.channels.has(c)) return;
+      if (c.lastPing + LEASE <= Date.now()) return this.drop(s, c, "Expired");
+      try {
+        if (c.bridge.receive(data) === "ping") c.lastPing = Date.now();
+      } catch {
+        this.drop(s, c, "Invalid frame", 1002);
+      }
+    });
+  }
+
+  private pair(pool: Pool, flow: boolean) {
+    const [client, socket] = Object.values(new WebSocketPair()) as [
+      WebSocket,
+      WebSocket,
+    ];
+    socket.binaryType = "arraybuffer";
+    socket.accept();
+    const channel: Channel = {
+      socket,
+      bridge: pool.attach(
+        socket,
+        flow,
+        () =>
+          socket.readyState === WebSocket.OPEN &&
+          channel.lastPing + LEASE > Date.now(),
+      ),
+      lastPing: Date.now(),
+    };
+    return { client, channel };
+  }
+
+  private ready(s: Session, c: Channel, client: WebSocket) {
+    c.socket.send(
+      JSON.stringify({
+        type: "ready",
+        name: s.name,
+        url: s.url,
+        connections: s.connections > 1 ? s.connections : undefined,
+        join: c === s.primary ? s.join : undefined,
+      }),
+    );
+    s.pool.tick(Date.now());
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private join(config: Connection, token: string, flow: boolean) {
+    const s = this.live();
+    // Joining never provisions a hostname, extends a TTL, or changes access.
+    if (
+      !s ||
+      this.connecting ||
+      !flow ||
+      !s.join ||
+      config.user !== s.user ||
+      config.name !== s.name ||
+      config.temporary ||
+      config.password ||
+      config.ttl ||
+      token.length !== s.join.length ||
+      !/^[0-9a-f-]+$/.test(token) ||
+      !crypto.subtle.timingSafeEqual(
+        new TextEncoder().encode(token),
+        new TextEncoder().encode(s.join),
+      )
+    )
+      return error(403, "Invalid session");
+    if (s.channels.size >= s.connections)
+      return error(409, "All channels active");
+    const { client, channel } = this.pair(s.pool, true);
+    this.listen(s, channel);
+    return this.ready(s, channel, client);
+  }
+
+  private async attachClient(
+    config: Connection,
+    flowControl: boolean,
+    connections: number,
+  ) {
+    const { user, name, temporary } = config;
     const kv = this.ctx.storage.kv;
     const owner = kv.get<string>("owner");
     if ((owner && owner !== user) || kv.get("temporary"))
@@ -149,38 +268,24 @@ export class Tunnel extends DurableObject<Bindings> {
         }
       }
       const id = crypto.randomUUID();
-      const [client, socket] = Object.values(new WebSocketPair()) as [
-        WebSocket,
-        WebSocket,
-      ];
-      socket.binaryType = "arraybuffer";
-      socket.accept();
+      const pool = new Pool(config.url, !!config.password, connections);
+      const { client, channel: primary } = this.pair(pool, flowControl);
       const s: Session = {
         ...config,
         id,
-        socket,
-        bridge: new Bridge(socket, flowControl),
+        pool,
+        primary,
+        connections,
+        channels: new Set(),
+        join: connections > 1 ? crypto.randomUUID() : undefined,
         started: Date.now(),
-        lastPing: Date.now(),
       };
       this.session = s;
-      socket.addEventListener("close", () => this.close(s, "Disconnected"));
-      socket.addEventListener("error", () =>
-        this.close(s, "Connection error", 1011),
-      );
-      socket.addEventListener("message", ({ data }) => {
-        if (s !== this.live()) return;
-        try {
-          if (s.bridge.receive(data) === "ping") s.lastPing = Date.now();
-        } catch {
-          this.close(s, "Invalid frame", 1002);
-        }
-      });
+      this.listen(s, primary);
       this.watch(s);
       await this.env.DIRECTORY.getByName(user).track({ id, name });
       if (s !== this.live()) return error(503, "Connection expired");
-      socket.send(JSON.stringify({ type: "ready", name, url }));
-      return new Response(null, { status: 101, webSocket: client });
+      return this.ready(s, primary, client);
     } catch (e) {
       if (this.session) this.close(this.session, "Setup failed", 1011);
       console.warn(
@@ -251,7 +356,15 @@ async function route(req: Request, bindings: Bindings) {
     if (Number(req.headers.get("content-length")) > MAX_BODY)
       return error(413, "Request too large");
     // Never let a visitor invoke the private upgrade path.
-    const visitor = new Request(req);
+    const forwardSignal =
+      !req.headers.has("upgrade") && ["GET", "HEAD"].includes(req.method);
+    const visitor = forwardSignal
+      ? new Request(req, { signal: req.signal })
+      : new Request(req);
+    visitor.headers.set(
+      "x-picoport-peer",
+      req.headers.get("cf-connecting-ip") ?? "",
+    );
     visitor.headers.delete(INTERNAL);
     visitor.headers.delete("x-xpo-connect");
     return env.TUNNELS.getByName(name).fetch(visitor);
@@ -262,6 +375,11 @@ async function route(req: Request, bindings: Bindings) {
   if (pathname === "/v1/me" && req.method === "GET") return ok({ user });
   if (pathname === "/v1/sessions" && ["GET", "DELETE"].includes(req.method)) {
     return sessions(env, user, req.method === "DELETE");
+  }
+  const metrics = /^\/v1\/sessions\/([^/]+)\/metrics$/.exec(pathname);
+  if (req.method === "GET" && metrics?.[1] && validName(metrics[1])) {
+    const result = await env.TUNNELS.getByName(metrics[1]).metrics(user);
+    return result ? ok(result) : error(404, "Offline");
   }
   if (req.method === "DELETE" && pathname.startsWith("/v1/sessions/")) {
     const name = pathname.slice("/v1/sessions/".length);

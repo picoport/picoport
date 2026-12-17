@@ -10,16 +10,16 @@ Les essais de charge utilisent exclusivement une origine jetable et un relais lo
 
 - [x] Annuler les lectures abandonnées, y compris avant les en-têtes et pendant l’attente. Enlever chaque écouteur et restituer la place une seule fois.
 - [x] Détecter côté relais les fenêtres pleines qui ne se vident plus depuis 120 secondes. Préserver les flux qui avancent, les WebSockets et les origines silencieuses.
-- [ ] Réserver de la capacité au chargement de la page. Mettre les lectures en attente brièvement avec une borne en temps et en nombre. Répondre 503 avec Retry-After si la borne est dépassée. Ne jamais rejouer une écriture.
-- [ ] Exposer au seul propriétaire des compteurs agrégés, sans adresse IP, secret, chemin ni en-tête.
-- [ ] Vérifier abandon, expiration, file pleine, nettoyage à l’arrêt et conservation des autres requêtes.
+- [x] Réserver de la capacité au chargement de la page. Mettre les lectures en attente brièvement avec une borne en temps et en nombre. Répondre 503 avec Retry-After si la borne est dépassée. Ne jamais rejouer une écriture.
+- [x] Exposer au seul propriétaire des compteurs agrégés, sans adresse IP, secret, chemin ni en-tête.
+- [x] Vérifier abandon, expiration, file pleine, nettoyage à l’arrêt et conservation des autres requêtes.
 
 ## P1 · Concurrence et équité
 
-- [ ] Garder un canal par défaut. Négocier de 1 à 8 canaux avec un jeton de rattachement éphémère, un propriétaire, une URL et une seule durée de vie.
-- [ ] Répartir les échanges sur les canaux disponibles. Isoler la perte d’un canal secondaire, fermer l’ensemble à la perte du primaire. Tester les anciens clients.
-- [ ] Adapter le crédit initial à la charge et au nombre de canaux. Borner la mémoire et favoriser les visiteurs qui occupent le moins de places sans pénaliser une adresse partagée par un plafond fixe.
-- [ ] Tester routage, accès refusé, reprise, arrêt et compatibilité des deux commandes Rust.
+- [x] Garder un canal par défaut. Négocier de 1 à 8 canaux avec un jeton de rattachement éphémère, un propriétaire, une URL et une seule durée de vie.
+- [x] Répartir les échanges sur les canaux disponibles. Isoler la perte d’un canal secondaire, fermer l’ensemble à la perte du primaire. Tester les anciens clients.
+- [x] Adapter le crédit initial à la charge et au nombre de canaux. Borner la mémoire et favoriser les visiteurs qui occupent le moins de places sans pénaliser une adresse partagée par un plafond fixe.
+- [x] Tester routage, accès refusé, reprise, arrêt et compatibilité des deux commandes Rust.
 - [ ] Documenter les options, le budget mémoire, les compromis et la marche arrière.
 
 ## Mesure et critères

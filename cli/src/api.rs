@@ -41,6 +41,7 @@ pub fn failure(status: StatusCode) -> anyhow::Error {
         StatusCode::UNAUTHORIZED => "invalid token, run `picoport login`",
         StatusCode::FORBIDDEN => "access denied or name reserved by another account",
         StatusCode::CONFLICT => "name already in use",
+        StatusCode::NOT_FOUND => "session or endpoint not found",
         StatusCode::TOO_MANY_REQUESTS => "relay limit reached",
         _ => "relay rejected the request",
     };
@@ -87,6 +88,11 @@ impl<'a> Api<'a> {
     pub async fn list(&self) -> Result<Vec<Session>> {
         let response: Sessions = self.request(Method::GET, "v1/sessions").await?;
         Ok(response.sessions)
+    }
+
+    pub async fn stats(&self, name: &str) -> Result<serde_json::Map<String, serde_json::Value>> {
+        self.request(Method::GET, &format!("v1/sessions/{name}/metrics"))
+            .await
     }
 
     pub async fn stop(&self, name: Option<&str>) -> Result<usize> {

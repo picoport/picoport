@@ -43,6 +43,9 @@ pub async fn run() -> Result<()> {
                 );
             }
         }
+        Command::Stats { name } => {
+            println!("{}", serde_json::to_string(&api()?.stats(&name).await?)?);
+        }
         Command::Stop { name, .. } => {
             let count = api()?.stop(name.as_deref()).await?;
             println!("Stopped {count} session(s)");

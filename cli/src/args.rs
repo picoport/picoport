@@ -25,6 +25,11 @@ pub enum Command {
     Whoami,
     /// List this account's active sessions on all machines
     List,
+    /// Print aggregate metrics for an active tunnel as JSON
+    Stats {
+        #[arg(value_parser = name)]
+        name: String,
+    },
     /// Stop a named session, or all sessions owned by this account
     Stop {
         /// Name of the active tunnel to disconnect
@@ -53,6 +58,9 @@ pub struct Tunnel {
     /// Print request summaries on stderr
     #[arg(long)]
     pub inspect: bool,
+    /// Parallel relay connections for this tunnel (1–8, requires relay support)
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
+    pub connections: u8,
 }
 
 fn name(input: &str) -> Result<String, String> {
@@ -95,6 +103,13 @@ mod tests {
         };
         assert_eq!(tunnel.name.as_deref(), Some("a-1"));
         assert_eq!(tunnel.ttl, Some(7200));
+        assert_eq!(tunnel.connections, 1);
+        for n in ["1", "2", "8"] {
+            assert!(Cli::try_parse_from(["picoport", "http", "80", "--connections", n]).is_ok());
+        }
+        for n in ["0", "9", "257"] {
+            assert!(Cli::try_parse_from(["picoport", "https", "443", "--connections", n]).is_err());
+        }
         assert!(Cli::try_parse_from(["picoport", "https", "0"]).is_err());
         assert!(Cli::try_parse_from(["picoport", "http", "65536"]).is_err());
         for invalid in ["", "-abc", "ABC", "x-", "a.b", "a/b", "é", &"x".repeat(41)] {
@@ -112,5 +127,12 @@ mod tests {
         assert!(Cli::try_parse_from(["picoport", "stop", "player", "--all"]).is_err());
         assert!(Cli::try_parse_from(["picoport", "stop", "player"]).is_ok());
         assert!(Cli::try_parse_from(["picoport", "stop", "--all"]).is_ok());
+    }
+
+    #[test]
+    fn stats_requires_one_valid_tunnel_name() {
+        assert!(Cli::try_parse_from(["picoport", "stats"]).is_err());
+        assert!(Cli::try_parse_from(["picoport", "stats", "../metrics"]).is_err());
+        assert!(Cli::try_parse_from(["xpo", "stats", "demo-1"]).is_ok());
     }
 }
