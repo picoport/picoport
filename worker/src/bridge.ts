@@ -6,6 +6,9 @@ export const MAX_BODY = 8 * MiB;
 const CHUNK = 64 * 1024;
 const MAX_QUEUE = 4 * MiB;
 const MAX_CONNECTIONS = 32;
+// Bound each HTTP stream independently, including bytes still on the wire.
+const WINDOW = MiB;
+const REFILL = WINDOW / 4;
 
 type Exchange = {
   reply: (res: Response) => void;
@@ -13,6 +16,7 @@ type Exchange = {
   upgrade: boolean;
   timer: ReturnType<typeof setTimeout>;
   body?: ReadableStreamDefaultController<Uint8Array>;
+  credit?: number;
   socket?: WebSocket;
   protocols?: string[];
 };
@@ -29,8 +33,10 @@ export class Bridge {
   private channel: WebSocket;
   private next = 0;
   private pending = new Map<number, Exchange>();
-  constructor(channel: WebSocket) {
+  private flowControl: boolean;
+  constructor(channel: WebSocket, flowControl = false) {
     this.channel = channel;
+    this.flowControl = flowControl;
   }
 
   private send(message: object) {
@@ -82,6 +88,7 @@ export class Bridge {
     } while (!this.next || this.pending.has(this.next));
     const id = this.next;
     const headers = requestHeaders(req, new URL(origin), password);
+    const window = this.flowControl && !upgrade ? WINDOW : undefined;
     const response = new Promise<Response>((reply) => {
       const timer = setTimeout(
         () => this.fail(id, error(504, "Origin timed out"), true),
@@ -92,6 +99,7 @@ export class Bridge {
         timer,
         method: req.method,
         upgrade,
+        credit: window,
         protocols: req.headers
           .get("sec-websocket-protocol")
           ?.split(",")
@@ -102,7 +110,14 @@ export class Bridge {
       if (upgrade) {
         this.send({ type: "ws_open", id, path, headers });
       } else {
-        this.send({ type: "request", id, method: req.method, path, headers });
+        this.send({
+          type: "request",
+          id,
+          method: req.method,
+          path,
+          headers,
+          window,
+        });
         if (req.body) {
           let count = 0;
           for await (const bytes of req.body) {
@@ -148,8 +163,10 @@ export class Bridge {
       } else if (
         item.body &&
         bytes.byteLength <= CHUNK &&
+        (item.credit === undefined || bytes.byteLength <= item.credit) &&
         (item.body.desiredSize ?? 0) > 0
       ) {
+        if (item.credit !== undefined) item.credit -= bytes.byteLength;
         item.body.enqueue(bytes);
       } else {
         this.fail(id, error(502, "Invalid or overloaded stream"), true);
@@ -179,11 +196,28 @@ export class Bridge {
                 start(controller) {
                   item.body = controller;
                 },
+                pull: (controller) => {
+                  if (
+                    item.credit === undefined ||
+                    this.pending.get(id) !== item
+                  )
+                    return;
+                  // desiredSize excludes queued bytes. Also reserve the space
+                  // already granted to the CLI, including frames in transit.
+                  const bytes = (controller.desiredSize ?? 0) - item.credit;
+                  if (bytes >= REFILL) {
+                    item.credit += bytes;
+                    this.send({ type: "credit", id, bytes });
+                  }
+                },
                 cancel: () => {
                   if (this.remove(id)) this.send({ type: "cancel", id });
                 },
               },
-              { highWaterMark: MAX_QUEUE, size: (chunk) => chunk.byteLength },
+              {
+                highWaterMark: this.flowControl ? WINDOW : MAX_QUEUE,
+                size: (chunk) => chunk.byteLength,
+              },
             );
         item.reply(
           new Response(body, { status, headers, encodeBody: "manual" }),

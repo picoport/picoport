@@ -81,12 +81,15 @@ test("forward only relevant headers and keep browser cookies on their host", () 
     assert.ok(!reply.has(name));
 });
 
-function tunnel() {
+function tunnel(flowControl = false) {
   const sent = [];
-  const bridge = new Bridge({
-    send: (data) => sent.push(JSON.parse(data)),
-    bufferedAmount: 0,
-  });
+  const bridge = new Bridge(
+    {
+      send: (data) => sent.push(JSON.parse(data)),
+      bufferedAmount: 0,
+    },
+    flowControl,
+  );
   const get = () =>
     bridge.forward(
       new Request("https://public.test/page"),
@@ -99,6 +102,64 @@ function tunnel() {
     );
   return { bridge, sent, get, headers };
 }
+
+test("HTTP credit reflects bytes read, independently for each visitor", async () => {
+  const { bridge, sent, get, headers } = tunnel(true);
+  const first = get(),
+    second = get();
+  const { window } = sent[0];
+  assert.equal(window, 1024 * 1024);
+  headers(1);
+  headers(2);
+  const slow = (await first).body.getReader();
+  const chunk = new Uint8Array(64 * 1024);
+  const credits = () => sent.filter((m) => m.type === "credit");
+
+  for (let i = 0; i < window / chunk.length; ++i)
+    bridge.receive(packet(1, chunk).buffer);
+  bridge.receive(packet(2, new TextEncoder().encode("ok")).buffer);
+  bridge.receive('{"type":"end","id":2}');
+  assert.equal(await (await second).text(), "ok");
+  assert.deepEqual(credits(), []);
+  for (let i = 0; i < 4; ++i) await slow.read();
+  assert.deepEqual(credits(), [{ type: "credit", id: 1, bytes: window / 4 }]);
+  // More data in flight must not trigger a second grant for the same space.
+  for (let i = 0; i < 4; ++i) bridge.receive(packet(1, chunk).buffer);
+  await Promise.resolve();
+  assert.equal(credits().length, 1);
+  await slow.cancel();
+  assert.deepEqual(sent.at(-1), { type: "cancel", id: 1 });
+  bridge.receive(packet(1, chunk).buffer);
+  assert.equal(credits().length, 1);
+});
+
+test("bound the window even when a client ignores it", async () => {
+  const { bridge, sent, get, headers } = tunnel(true);
+  const response = get();
+  headers(1);
+  const chunk = new Uint8Array(64 * 1024);
+  for (let i = 0; i <= sent[0].window / chunk.length; ++i)
+    bridge.receive(packet(1, chunk).buffer);
+  assert.deepEqual(sent.at(-1), { type: "cancel", id: 1 });
+  await assert.rejects((await response).arrayBuffer(), /interrupted/);
+});
+
+test("v1 clients never receive window or credit frames", async () => {
+  const { bridge, sent, get, headers } = tunnel();
+  const response = get();
+  assert.equal("window" in sent[0], false);
+  headers(1);
+  const reader = (await response).body.getReader();
+  for (let i = 0; i < 80; i++) {
+    bridge.receive(packet(1, new Uint8Array(64 * 1024)).buffer);
+    await reader.read();
+  }
+  bridge.receive('{"type":"end","id":1}');
+  assert.deepEqual(
+    sent.map((m) => m.type),
+    ["request", "end"],
+  );
+});
 
 test("stream before end, cancel only the matching exchange and ignore late data", async () => {
   const { bridge, sent, get, headers } = tunnel();

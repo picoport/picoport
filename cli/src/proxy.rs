@@ -2,13 +2,14 @@
 mod origin;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, ensure};
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use serde::Deserialize;
 use serde_json::json;
-use tokio::sync::mpsc;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -17,6 +18,7 @@ use origin::Origin;
 const MAX_EXCHANGES: usize = 32;
 const MAX_BODY: usize = 8 * 1024 * 1024;
 const MAX_CHUNK: usize = 64 * 1024;
+const MAX_WINDOW: usize = 4 * 1024 * 1024;
 const MAX_WS_MESSAGE: usize = 1024 * 1024;
 const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -30,6 +32,11 @@ enum Frame {
         method: String,
         path: String,
         headers: Headers,
+        window: Option<usize>,
+    },
+    Credit {
+        id: u32,
+        bytes: usize,
     },
     End {
         id: u32,
@@ -57,6 +64,43 @@ struct Upload {
     path: String,
     headers: Headers,
     body: Vec<u8>,
+    window: Option<Arc<ResponseWindow>>,
+}
+
+// Only this response's origin job may wait for credit. The shared socket
+// reader can always receive cancellation, heartbeat and other stream frames.
+struct ResponseWindow {
+    capacity: usize,
+    credit: Semaphore,
+}
+
+impl ResponseWindow {
+    fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            credit: Semaphore::new(capacity),
+        }
+    }
+
+    fn grant(&self, bytes: usize) {
+        // Only the socket reader replenishes the window. Bound even oversized
+        // grants so a malformed frame cannot overflow the semaphore.
+        let room = self
+            .capacity
+            .saturating_sub(self.credit.available_permits());
+        self.credit.add_permits(bytes.min(room));
+    }
+
+    async fn take(&self, limit: usize) -> Result<usize> {
+        // Split an origin chunk at the window boundary. Waiting for the whole
+        // chunk could deadlock if the relay batches credits until it drains.
+        self.credit.acquire().await?.forget();
+        let extra = (limit - 1).min(self.credit.available_permits());
+        if extra != 0 {
+            self.credit.try_acquire_many(extra as u32)?.forget();
+        }
+        Ok(1 + extra)
+    }
 }
 
 // A dropped JoinHandle normally detaches its task. Never let a disconnected
@@ -71,7 +115,7 @@ impl Drop for Job {
 
 enum Exchange {
     Receiving(Upload),
-    Running(Job),
+    Running(Job, Option<Arc<ResponseWindow>>),
     WebSocket(Job, mpsc::Sender<Message>),
 }
 
@@ -107,8 +151,15 @@ impl Proxy {
                 method,
                 path,
                 headers,
+                window,
             } => {
                 if self.admit(id)? {
+                    if let Some(size) = window
+                        && !(MAX_CHUNK..=MAX_WINDOW).contains(&size)
+                    {
+                        self.reject(id);
+                        return Ok(());
+                    }
                     self.exchanges.insert(
                         id,
                         Exchange::Receiving(Upload {
@@ -116,13 +167,20 @@ impl Proxy {
                             path,
                             headers,
                             body: Vec::new(),
+                            window: window.map(|n| Arc::new(ResponseWindow::new(n))),
                         }),
                     );
+                }
+            }
+            Frame::Credit { id, bytes } => {
+                if let Some(Exchange::Running(_, Some(window))) = self.exchanges.get(&id) {
+                    window.grant(bytes);
                 }
             }
             Frame::End { id } => {
                 if let Some(Exchange::Receiving(upload)) = self.exchanges.get_mut(&id) {
                     let request = std::mem::take(upload);
+                    let window = request.window.clone();
                     let origin = self.origin.clone();
                     let outgoing = self.outgoing.clone();
                     let job = Job(tokio::spawn(async move {
@@ -130,7 +188,7 @@ impl Proxy {
                             let _ = outgoing.send(failure(id)).await;
                         }
                     }));
-                    self.exchanges.insert(id, Exchange::Running(job));
+                    self.exchanges.insert(id, Exchange::Running(job, window));
                 }
             }
             Frame::WsOpen { id, path, headers } => {
@@ -162,7 +220,7 @@ impl Proxy {
     fn admit(&mut self, id: u32) -> Result<bool> {
         self.exchanges.retain(|_, exchange| match exchange {
             Exchange::Receiving(_) => true,
-            Exchange::Running(job) | Exchange::WebSocket(job, _) => !job.0.is_finished(),
+            Exchange::Running(job, _) | Exchange::WebSocket(job, _) => !job.0.is_finished(),
         });
         ensure!(
             id != 0 && !self.exchanges.contains_key(&id),
@@ -188,7 +246,7 @@ impl Proxy {
             }
             Some(Exchange::WebSocket(..)) => self.ws_send(id, Message::Binary(bytes)),
             // A cancellation can race with data already in flight.
-            Some(Exchange::Running(_)) | None => {}
+            Some(Exchange::Running(..)) | None => {}
         }
         Ok(())
     }
@@ -212,7 +270,7 @@ impl Proxy {
             let job = Job(tokio::spawn(async move {
                 let _ = tx.send(error).await;
             }));
-            self.exchanges.insert(id, Exchange::Running(job));
+            self.exchanges.insert(id, Exchange::Running(job, None));
         }
     }
 }
@@ -241,6 +299,99 @@ mod tests {
             })
             .to_string(),
         )
+    }
+
+    fn windowed(id: u32, window: usize) -> Message {
+        Message::text(
+            json!({
+                "type":"request", "id":id, "method":"GET", "path":"/", "headers":[], "window":window
+            })
+            .to_string(),
+        )
+    }
+
+    #[test]
+    fn invalid_response_windows_fail_only_the_affected_exchange() -> Result<()> {
+        let (out, mut replies) = mpsc::channel(4);
+        let mut proxy = Proxy::new(1, false, false, out)?;
+        proxy.handle(windowed(1, MAX_WINDOW))?;
+        for size in [0, MAX_CHUNK - 1, MAX_WINDOW + 1] {
+            proxy.handle(windowed(2, size))?;
+            assert_eq!(replies.try_recv()?, failure(2));
+        }
+        assert!(proxy.exchanges.contains_key(&1));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn credit_is_bounded_and_splits_frames_at_byte_boundaries() -> Result<()> {
+        use futures_util::FutureExt;
+        let window = ResponseWindow::new(MAX_CHUNK);
+        assert_eq!(window.take(13).await?, 13);
+        assert_eq!(window.take(MAX_CHUNK).await?, MAX_CHUNK - 13);
+        assert!(window.take(1).now_or_never().is_none());
+        window.grant(usize::MAX);
+        assert_eq!(window.take(MAX_CHUNK).await?, MAX_CHUNK);
+        assert!(window.take(1).now_or_never().is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn blocked_response_allows_legacy_requests_credit_and_cancellation() -> Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        async fn read_body(replies: &mut mpsc::Receiver<Message>, id: u32, length: usize) {
+            let mut received = 0;
+            while received < length {
+                let Some(Message::Binary(mut chunk)) = replies.recv().await else {
+                    panic!("expected response bytes");
+                };
+                assert_eq!(chunk.get_u32(), id);
+                assert!(chunk.iter().all(|&b| b == 7));
+                received += chunk.len();
+            }
+            assert_eq!(received, length);
+        }
+
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let (out, mut replies) = mpsc::channel(32);
+        let mut proxy = Proxy::new(listener.local_addr()?.port(), false, false, out)?;
+        let deadline = Duration::from_secs(3);
+        let size = MAX_CHUNK + 17;
+        for id in [1, 2] {
+            // Exchange 1 stalls at 64 KiB. Exchange 2 emulates an older relay
+            // and must finish even while the first one is out of credit.
+            proxy.handle(if id == 1 {
+                windowed(id, MAX_CHUNK)
+            } else {
+                request(id)
+            })?;
+            proxy.handle(Message::text(json!({"type":"end","id":id}).to_string()))?;
+            let (mut socket, _) = timeout(deadline, listener.accept()).await??;
+            let mut request = vec![0; 1024];
+            assert!(timeout(deadline, socket.read(&mut request)).await?? > 0);
+            let headers =
+                format!("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {size}\r\n\r\n");
+            socket.write_all(headers.as_bytes()).await?;
+            socket.write_all(&vec![7; size]).await?;
+            let response = timeout(deadline, replies.recv()).await?.unwrap();
+            let response: serde_json::Value = serde_json::from_str(response.to_text()?)?;
+            assert_eq!(response["type"], "response");
+            assert_eq!(response["id"], id);
+            let expected = if id == 1 { MAX_CHUNK } else { size };
+            timeout(deadline, read_body(&mut replies, id, expected)).await?;
+        }
+        let end = timeout(deadline, replies.recv()).await?.unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(end.to_text()?)?,
+            json!({"type":"end","id":2})
+        );
+        proxy.handle(Message::text(r#"{"type":"credit","id":1,"bytes":7}"#))?;
+        timeout(deadline, read_body(&mut replies, 1, 7)).await?;
+        proxy.handle(Message::text(r#"{"type":"cancel","id":1}"#))?;
+        proxy.handle(Message::text(r#"{"type":"credit","id":1,"bytes":10}"#))?;
+        drop(proxy);
+        assert_eq!(timeout(deadline, replies.recv()).await?, None);
+        Ok(())
     }
 
     #[test]

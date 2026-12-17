@@ -68,6 +68,10 @@ pub async fn run(server: &Url, token: HeaderValue, options: Tunnel, https: bool)
     let url = endpoint(server, &options)?;
     let mut request = url.as_str().into_client_request()?;
     request.headers_mut().insert(AUTHORIZATION, token);
+    // Older relays ignore the offer and omit the per-request byte window.
+    request
+        .headers_mut()
+        .insert("x-picoport-flow-control", HeaderValue::from_static("1"));
     if options.password {
         let mut hash = HeaderValue::from_str(&password_hash(username)?)?;
         hash.set_sensitive(true);

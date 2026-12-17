@@ -140,6 +140,14 @@ async function origin(t, label, tls) {
       return res.end();
     }
     if (req.url === "/unavailable") return req.socket.destroy();
+    if (req.url === "/movie" && req.headers.range === "bytes=0-16777215") {
+      res.writeHead(206, {
+        "Content-Type": "video/mp4",
+        "Content-Range": "bytes 0-16777215/33554432",
+        "Content-Length": 16 * 1024 ** 2,
+      });
+      return res.end(Buffer.alloc(16 * 1024 ** 2, 0x7b));
+    }
     res.setHeader("Content-Type", "application/json");
     res.end(
       JSON.stringify({

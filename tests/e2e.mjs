@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { get } from "node:http";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -110,6 +111,37 @@ describe("Picoport · binaire Rust et relais Cloudflare local", async () => {
     await until(() => picoport.output.stderr.includes("PATCH"));
     assert.doesNotMatch(picoport.output.stderr, /hidden-value|visitor-value/);
     assert.ok(!picoport.output.stderr.includes(alice));
+  });
+
+  test("une réponse 206 lente reste complète sans bloquer les autres échanges", async (t) => {
+    const tunnel = await start(t, alice, main, []);
+    const { host, port } = new URL(tunnel.url);
+    const response = await new Promise((resolve, reject) => {
+      get(
+        `http://127.0.0.1:${port}/movie`,
+        {
+          headers: { host, range: "bytes=0-16777215" },
+          signal: AbortSignal.timeout(20000),
+        },
+        resolve,
+      ).on("error", reject);
+    });
+    t.after(() => response.destroy());
+    assert.equal(response.statusCode, 206);
+    assert.equal(
+      response.headers["content-range"],
+      "bytes 0-16777215/33554432",
+    );
+    // Let the reader stall long enough to fill several windows.
+    await sleep(600);
+    assert.equal((await visit(tunnel.name, "/empty")).status, 204);
+    let bytes = 0;
+    for await (const chunk of response) {
+      assert.ok(chunk.equals(Buffer.alloc(chunk.length, 0x7b)));
+      bytes += chunk.length;
+      await sleep(4);
+    }
+    assert.equal(bytes, 16 * 1024 ** 2);
   });
 
   test("limites HTTP, erreurs d’origine et absence de repli HTTPS vers HTTP", async (t) => {

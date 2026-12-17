@@ -33,3 +33,11 @@ Each visitor exchange uses a distinct positive unsigned 32-bit integer `id` allo
 | Either | `{"type":"ws_text","id":2,"text":"hello"}` or `{"type":"ws_close","id":2}` |
 
 Binary frames start with a four-byte big-endian exchange ID. Remaining bytes are an HTTP chunk (up to 64 KiB) or one whole binary WebSocket message (up to 1 MiB) according to exchange type. Body limit 8 MiB per HTTP request. Cap concurrent exchanges at 32 per session. Header deadline 30 s. Late frames for closed exchanges are ignored.
+
+## HTTP response flow control
+
+The CLI advertises support with `X-Picoport-Flow-Control: 1` on the authenticated upgrade. A supporting relay then adds `"window":1048576` to each HTTP `request`. If either signal is absent, use the original v1 exchange without credit messages. Visitor WebSockets and request bodies are unaffected.
+
+The window is an initial byte allowance for the response payload of that ID. The CLI accepts windows from 64 KiB to 4 MiB. Subtract each binary payload length, excluding the ID. Pause that response when it lacks credit. Other streams, cancellation and heartbeats must keep running. Headers and the final `end` frame do not consume credit.
+
+As the visitor drains the response, the relay returns bytes with `{"type":"credit","id":1,"bytes":262144}`. The relay batches grants of at least one quarter of the window. Queued bytes plus outstanding credit must never exceed the window. Discard unused credit on completion or cancellation.

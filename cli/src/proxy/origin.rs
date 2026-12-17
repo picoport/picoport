@@ -98,8 +98,16 @@ impl Origin {
             ))
             .await?;
         while let Some(bytes) = response.chunk().await? {
-            for chunk in bytes.chunks(MAX_CHUNK) {
+            let mut remaining = bytes.as_ref();
+            while !remaining.is_empty() {
+                let limit = remaining.len().min(MAX_CHUNK);
+                let count = match &upload.window {
+                    Some(window) => window.take(limit).await?,
+                    None => limit,
+                };
+                let (chunk, tail) = remaining.split_at(count);
                 outgoing.send(packet(id, chunk)).await?;
+                remaining = tail;
             }
         }
         outgoing

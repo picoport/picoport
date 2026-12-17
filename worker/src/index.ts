@@ -54,7 +54,12 @@ export class Tunnel extends DurableObject<Bindings> {
 
   async fetch(req: Request): Promise<Response> {
     const control = req.headers.get(INTERNAL);
-    if (control) return this.attachClient(JSON.parse(control));
+    if (control) {
+      return this.attachClient(
+        JSON.parse(control),
+        req.headers.get("x-picoport-flow-control") === "1",
+      );
+    }
     const s = this.live();
     if (!s || this.connecting) return error(404, "Offline");
     if (
@@ -123,7 +128,7 @@ export class Tunnel extends DurableObject<Bindings> {
     }
   }
 
-  private async attachClient(config: Connection) {
+  private async attachClient(config: Connection, flowControl: boolean) {
     const { user, name, url, temporary } = config;
     const kv = this.ctx.storage.kv;
     const owner = kv.get<string>("owner");
@@ -154,7 +159,7 @@ export class Tunnel extends DurableObject<Bindings> {
         ...config,
         id,
         socket,
-        bridge: new Bridge(socket),
+        bridge: new Bridge(socket, flowControl),
         started: Date.now(),
         lastPing: Date.now(),
       };
