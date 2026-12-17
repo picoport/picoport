@@ -8,7 +8,22 @@ const MAX_QUEUE = 4 * MiB;
 const MAX_CONNECTIONS = 32;
 // Bound each HTTP stream independently, including bytes still on the wire.
 const WINDOW = MiB;
-const REFILL = WINDOW / 4;
+const STALLED_MS = 120_000;
+
+type Reason =
+  "normal" | "cancel" | "timeout" | "stalled" | "error" | "disconnect";
+
+type Hooks = {
+  onRelease?: (visitor: string, bulk: boolean, reason: Reason) => void;
+  onProgress?: (visitor: string, bytes: number) => void;
+};
+
+type Admission = {
+  visitor: string;
+  bulk: boolean;
+  window: number;
+  scheduleCredit?: (grant: () => number) => void;
+};
 
 type Exchange = {
   reply: (res: Response) => void;
@@ -16,10 +31,29 @@ type Exchange = {
   upgrade: boolean;
   timer: ReturnType<typeof setTimeout>;
   body?: ReadableStreamDefaultController<Uint8Array>;
+  admission?: Admission;
+  cleanup?: () => void;
+  blocked?: { since: number; free: number };
+  refill: number;
   credit?: number;
   socket?: WebSocket;
   protocols?: string[];
 };
+
+// A reader may drain less than one refill and then disappear. In that case
+// the queue has a little space but the CLI cannot send even one more byte.
+// Only an actual change in available space restarts the stall clock.
+function observeQueue(item: Exchange, now?: number) {
+  const free = item.body?.desiredSize;
+  if (
+    free == null ||
+    (free > 0 && (item.credit !== 0 || free >= item.refill))
+  ) {
+    item.blocked = undefined;
+  } else if (item.blocked?.free !== free) {
+    item.blocked = { since: now ?? Date.now(), free };
+  }
+}
 
 export function packet(id: number, bytes: Uint8Array) {
   const frame = new Uint8Array(bytes.byteLength + 4);
@@ -34,20 +68,53 @@ export class Bridge {
   private next = 0;
   private pending = new Map<number, Exchange>();
   private flowControl: boolean;
-  constructor(channel: WebSocket, flowControl = false) {
+  private hooks: Hooks;
+  private closed = false;
+  constructor(channel: WebSocket, flowControl = false, hooks: Hooks = {}) {
     this.channel = channel;
     this.flowControl = flowControl;
+    this.hooks = hooks;
+  }
+
+  get size() {
+    return this.pending.size;
+  }
+
+  get available() {
+    return (
+      !this.closed &&
+      (this.channel.readyState === undefined ||
+        this.channel.readyState === WebSocket.OPEN) &&
+      this.size < MAX_CONNECTIONS &&
+      (this.channel.bufferedAmount ?? 0) <= MAX_QUEUE
+    );
   }
 
   private send(message: object) {
     this.channel.send(JSON.stringify(message));
   }
 
-  private remove(id: number) {
+  private release(admission: Admission | undefined, reason: Reason) {
+    if (admission)
+      this.hooks.onRelease?.(admission.visitor, admission.bulk, reason);
+  }
+
+  private remove(id: number, reason: Reason, notify?: "cancel" | "ws_close") {
     const item = this.pending.get(id);
     if (item) {
       this.pending.delete(id);
       clearTimeout(item.timer);
+      item.cleanup?.();
+      // The pool may admit another exchange immediately. Retire this ID at
+      // the CLI first so the two ends agree on the available capacity.
+      if (notify) {
+        try {
+          this.send({ type: notify, id });
+        } catch {
+          // A closing control socket will discard its in-flight jobs.
+        }
+      }
+      this.release(item.admission, reason);
     }
     return item;
   }
@@ -56,55 +123,106 @@ export class Bridge {
     id: number,
     response = error(502, "Origin unavailable"),
     cancel = false,
+    reason: Reason = "error",
   ) {
-    const item = this.remove(id);
+    const item = this.remove(id, reason, cancel ? "cancel" : undefined);
     if (!item) return;
-    if (cancel) this.send({ type: "cancel", id });
     item.reply(response);
     item.body?.error(new Error("Tunnel interrupted"));
     item.socket?.close(1011, "Tunnel interrupted");
   }
 
   disconnect() {
-    for (const id of this.pending.keys()) this.fail(id);
+    this.closed = true;
+    for (const id of this.pending.keys())
+      this.fail(id, undefined, false, "disconnect");
   }
 
-  async forward(req: Request, origin: string, password: boolean) {
-    const url = new URL(req.url);
-    const path = url.pathname + url.search;
+  // Sweep from the tunnel heartbeat. An idle origin (e.g. SSE) has an empty
+  // queue and must not expire just because it has been quiet for a while.
+  reap(now: number) {
+    for (const [id, item] of this.pending) {
+      if (!item.blocked) continue;
+      observeQueue(item, now);
+      if (item.blocked && now - item.blocked.since >= STALLED_MS)
+        this.fail(id, undefined, true, "stalled");
+    }
+  }
+
+  async forward(
+    req: Request,
+    origin: string,
+    password: boolean,
+    admission?: Admission,
+  ) {
+    // The caller has already reserved capacity, including for requests that
+    // fail validation before receiving an exchange ID.
+    const reject = (
+      status: number,
+      message: string,
+      reason: Reason = "error",
+    ) => {
+      this.release(admission, reason);
+      return error(status, message);
+    };
     const upgrade = req.headers.get("upgrade")?.toLowerCase() === "websocket";
     if (req.headers.has("upgrade") && !upgrade)
-      return error(400, "Invalid upgrade");
+      return reject(400, "Invalid upgrade");
     if (Number(req.headers.get("content-length")) > MAX_BODY)
-      return error(413, "Request too large");
-    if (
-      this.pending.size >= MAX_CONNECTIONS ||
-      this.channel.bufferedAmount > MAX_QUEUE
-    ) {
-      return error(503, "Tunnel busy");
+      return reject(413, "Request too large");
+    const signal =
+      !upgrade && (req.method === "GET" || req.method === "HEAD")
+        ? req.signal
+        : undefined;
+    if (signal?.aborted) return reject(499, "Visitor disconnected", "cancel");
+    if (!this.available) return reject(503, "Tunnel busy");
+    let url: URL;
+    let headers: ReturnType<typeof requestHeaders>;
+    try {
+      url = new URL(req.url);
+      headers = requestHeaders(req, new URL(origin), password);
+    } catch {
+      return reject(400, "Invalid request");
     }
+    const path = url.pathname + url.search;
     do {
       this.next = (this.next + 1) >>> 0;
     } while (!this.next || this.pending.has(this.next));
     const id = this.next;
-    const headers = requestHeaders(req, new URL(origin), password);
-    const window = this.flowControl && !upgrade ? WINDOW : undefined;
+    const window =
+      this.flowControl && !upgrade ? (admission?.window ?? WINDOW) : undefined;
+    if (
+      window !== undefined &&
+      (!Number.isInteger(window) || window < CHUNK || window > WINDOW)
+    )
+      return reject(500, "Invalid response window");
     const response = new Promise<Response>((reply) => {
       const timer = setTimeout(
-        () => this.fail(id, error(504, "Origin timed out"), true),
+        () => this.fail(id, error(504, "Origin timed out"), true, "timeout"),
         30000,
       );
-      this.pending.set(id, {
+      const item: Exchange = {
         reply,
         timer,
+        admission,
         method: req.method,
         upgrade,
         credit: window,
+        refill: Math.ceil((window ?? MAX_QUEUE) / 4),
         protocols: req.headers
           .get("sec-websocket-protocol")
           ?.split(",")
           .map((p) => p.trim()),
-      });
+      };
+      this.pending.set(id, item);
+      if (signal) {
+        const abort = () => {
+          if (this.pending.get(id) === item)
+            this.fail(id, error(499, "Visitor disconnected"), true, "cancel");
+        };
+        signal.addEventListener("abort", abort, { once: true });
+        item.cleanup = () => signal.removeEventListener("abort", abort);
+      }
     });
     try {
       if (upgrade) {
@@ -168,6 +286,9 @@ export class Bridge {
       ) {
         if (item.credit !== undefined) item.credit -= bytes.byteLength;
         item.body.enqueue(bytes);
+        observeQueue(item);
+        if (item.admission)
+          this.hooks.onProgress?.(item.admission.visitor, bytes.byteLength);
       } else {
         this.fail(id, error(502, "Invalid or overloaded stream"), true);
       }
@@ -189,45 +310,16 @@ export class Bridge {
         const status = message.status;
         const empty =
           item.method === "HEAD" || [204, 205, 304].includes(status);
-        const body = empty
-          ? null
-          : new ReadableStream<Uint8Array>(
-              {
-                start(controller) {
-                  item.body = controller;
-                },
-                pull: (controller) => {
-                  if (
-                    item.credit === undefined ||
-                    this.pending.get(id) !== item
-                  )
-                    return;
-                  // desiredSize excludes queued bytes. Also reserve the space
-                  // already granted to the CLI, including frames in transit.
-                  const bytes = (controller.desiredSize ?? 0) - item.credit;
-                  if (bytes >= REFILL) {
-                    item.credit += bytes;
-                    this.send({ type: "credit", id, bytes });
-                  }
-                },
-                cancel: () => {
-                  if (this.remove(id)) this.send({ type: "cancel", id });
-                },
-              },
-              {
-                highWaterMark: this.flowControl ? WINDOW : MAX_QUEUE,
-                size: (chunk) => chunk.byteLength,
-              },
-            );
+        const body = empty ? null : this.responseBody(id, item);
         item.reply(
           new Response(body, { status, headers, encodeBody: "manual" }),
         );
-        if (empty) this.remove(id);
+        if (empty) this.remove(id, "normal");
         break;
       }
       case "end":
         if (!item.body) throw new Error("Response missing");
-        this.remove(id);
+        this.remove(id, "normal");
         item.body.close();
         break;
       case "error":
@@ -248,11 +340,73 @@ export class Bridge {
         break;
       case "ws_close":
         if (!item.socket) this.fail(id);
-        else this.remove(id)?.socket?.close(1000);
+        else this.remove(id, "normal")?.socket?.close(1000);
         break;
       default:
         throw new Error("Unknown message");
     }
+  }
+
+  private responseBody(id: number, item: Exchange) {
+    const highWaterMark = item.credit ?? MAX_QUEUE;
+    const refill = item.refill;
+    let scheduled: (() => number) | undefined;
+    // The outstanding allowance includes bytes in transit. Recompute the
+    // room when a deferred grant runs, as the reader may have progressed.
+    const room = () => (item.body?.desiredSize ?? 0) - (item.credit ?? 0);
+    const grant = () => {
+      if (item.credit === undefined || this.pending.get(id) !== item) return 0;
+      const bytes = room();
+      if (bytes >= refill) {
+        item.credit += bytes;
+        try {
+          this.send({ type: "credit", id, bytes });
+          return bytes;
+        } catch {
+          // A lane can close between scheduling and flushing the pool's round.
+          // Leave the remaining grants on other lanes runnable.
+          this.fail(id, undefined, false, "disconnect");
+        }
+      }
+      return 0;
+    };
+    return new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          item.body = controller;
+        },
+        pull: () => {
+          observeQueue(item);
+          if (
+            item.credit === undefined ||
+            scheduled ||
+            room() < refill ||
+            this.pending.get(id) !== item
+          )
+            return;
+          const schedule = item.admission?.scheduleCredit;
+          if (!schedule) {
+            grant();
+            return;
+          }
+          const deferred = () => {
+            if (scheduled !== deferred) return 0;
+            scheduled = undefined;
+            return grant();
+          };
+          scheduled = deferred;
+          schedule(deferred);
+        },
+        cancel: () => {
+          if (this.pending.get(id) === item)
+            this.remove(id, "cancel", "cancel");
+        },
+      },
+      {
+        highWaterMark,
+        size: (chunk) => chunk.byteLength,
+      },
+    );
   }
 
   private upgrade(id: number, item: Exchange, protocol: string | null) {
@@ -272,7 +426,7 @@ export class Bridge {
     socket.binaryType = "arraybuffer";
     socket.accept();
     socket.addEventListener("message", ({ data }) => {
-      if (!this.pending.has(id)) return;
+      if (this.pending.get(id) !== item) return;
       const size =
         typeof data === "string"
           ? new TextEncoder().encode(data).length
@@ -284,7 +438,7 @@ export class Bridge {
       else this.channel.send(packet(id, new Uint8Array(data)));
     });
     const close = () => {
-      if (this.remove(id)) this.send({ type: "ws_close", id });
+      if (this.pending.get(id) === item) this.remove(id, "cancel", "ws_close");
     };
     socket.addEventListener("close", close);
     socket.addEventListener("error", close);

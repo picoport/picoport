@@ -8,8 +8,8 @@ Les essais de charge utilisent exclusivement une origine jetable et un relais lo
 
 ## P0 · Continuité de service
 
-- [ ] Annuler les lectures abandonnées, y compris avant les en-têtes et pendant l’attente. Enlever chaque écouteur et restituer la place une seule fois.
-- [ ] Détecter côté relais les fenêtres pleines qui ne se vident plus depuis 120 secondes. Préserver les flux qui avancent, les WebSockets et les origines silencieuses.
+- [x] Annuler les lectures abandonnées, y compris avant les en-têtes et pendant l’attente. Enlever chaque écouteur et restituer la place une seule fois.
+- [x] Détecter côté relais les fenêtres pleines qui ne se vident plus depuis 120 secondes. Préserver les flux qui avancent, les WebSockets et les origines silencieuses.
 - [ ] Réserver de la capacité au chargement de la page. Mettre les lectures en attente brièvement avec une borne en temps et en nombre. Répondre 503 avec Retry-After si la borne est dépassée. Ne jamais rejouer une écriture.
 - [ ] Exposer au seul propriétaire des compteurs agrégés, sans adresse IP, secret, chemin ni en-tête.
 - [ ] Vérifier abandon, expiration, file pleine, nettoyage à l’arrêt et conservation des autres requêtes.
