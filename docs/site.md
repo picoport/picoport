@@ -14,6 +14,12 @@ Open `site/index.html` directly. The fonts, artwork and scripts are local. For a
 
 Check that the demo command copies correctly, that a blank name drops `--name` and that an invalid port disables copying. The downloaded ZIP should contain an English README, the CLI and the Worker. Run `node --test tests/installer.test.mjs` to check the [installer](../site/install.sh) with simulated Cargo and rustup commands.
 
+## Agent onboarding
+
+Both **Onboard your agent to Picoport** buttons copy the text in the prompt preview. The [raw setup guide](https://raw.githubusercontent.com/picoport/picoport/main/agent-setup/prompt.md) lives in [agent-setup/prompt.md](../agent-setup/prompt.md). The installable [skill](../skills/picoport/SKILL.md) lives in `skills/picoport/`. Keep both paths in the source archive.
+
+Run `npx skills add . --list` from the repository root to verify discovery without installing the skill. Check both buttons with clipboard access allowed and blocked. When copying is unavailable, the prompt should be visible and selected. Verify the raw guide and skill on the main branch before publishing the site.
+
 ## GitHub Pages
 
 The [Picoport website](https://picoport.github.io/) is published from the root of `main` in [picoport/picoport.github.io](https://github.com/picoport/picoport.github.io). The [project repository](https://github.com/picoport/picoport) contains the source files for both the tool and the website.

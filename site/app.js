@@ -75,15 +75,27 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     try {
       await navigator.clipboard.writeText(source.textContent);
     } catch {
+      // Text inside a collapsed prompt preview cannot be selected.
+      const details = source.closest("details");
+      const wasClosed = details && !details.open;
+      if (wasClosed) details.open = true;
       const selection = window.getSelection();
       selection.selectAllChildren(source);
-      if (!document.execCommand("copy")) {
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        // Keep the text selected for a manual copy.
+      }
+      if (!copied) {
+        source.scrollIntoView({ block: "center" });
         notify("Text selected. Press Ctrl+C or ⌘C to copy.");
         return;
       }
       selection.removeAllRanges();
+      if (wasClosed) details.open = false;
     }
-    notify("Copied to clipboard");
+    notify(source.id === "agent-prompt" ? "Prompt copied. Paste it into your coding agent." : "Copied to clipboard");
     icon.setAttribute("href", "#check");
     button.classList.add("done");
     clearTimeout(reset);

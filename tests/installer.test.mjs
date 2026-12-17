@@ -55,6 +55,24 @@ test("the public snippet and direct Cargo command match the installer", () => {
   assert.ok(source("README.md").includes("cargo " + install));
 });
 
+test("both onboarding buttons share a prompt that resolves to the shipped skill", () => {
+  const html = source("site/index.html");
+  const prompt = html.match(/<p id="agent-prompt">([^<]+)<\/p>/)?.[1];
+  assert.ok(prompt && source("README.md").includes(prompt));
+  assert.equal(html.match(/data-copy="agent-prompt"/g)?.length, 2);
+
+  const raw = "https://raw.githubusercontent.com/picoport/picoport/main/";
+  const guide = prompt.match(/https:\/\/\S+?\.md\b/)?.[0];
+  assert.equal(guide, raw + "agent-setup/prompt.md");
+  const instructions = source(guide.slice(raw.length));
+  const command = html.match(/<pre id="skill">([^<]+)<\/pre>/)?.[1];
+  assert.ok(command && instructions.includes(command));
+  assert.ok(source("README.md").includes(command));
+  const skill = "skills/picoport/SKILL.md";
+  assert.ok(instructions.includes(raw + skill));
+  assert.match(source(skill), /^---\nname: picoport\n/);
+});
+
 test("the installer uses Cargo from PATH and respects custom installation roots", (t) => {
   const { env, run, stub } = sandbox(t);
   stub("cargo", 'echo "$*"');

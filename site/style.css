@@ -39,12 +39,12 @@ p { color: var(--body) }
 .icons, .skip:not(:focus) { position: absolute; width: 0; height: 0; overflow: hidden }
 .skip:focus { position: fixed; top: 0; left: 0; padding: 1em; background: white; z-index: 4 }
 .icon { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-header, footer, nav, .brand, .actions, .button, .text-link, .result, .copy, .preview-head { display: flex; align-items: center }
+header, footer, nav, .brand, .actions, .button, .result, .copy, .preview-head { display: flex; align-items: center }
 header, footer { gap: clamp(1.5rem, 4vw, 4.5rem); font-size: 1.04rem; font-weight: 650 }
 header { padding: clamp(21px, 2vw, 36px) 0 }
 nav { gap: clamp(26px, 3vw, 58px) }
 header a, footer a, .actions a { text-decoration: none }
-nav a:hover, footer a:not(.brand):hover, .text-link:hover { text-decoration: underline; text-decoration-color: var(--tangerine); text-decoration-thickness: 2px; text-underline-offset: .35em }
+nav a:hover, footer a:not(.brand):hover { text-decoration: underline; text-decoration-color: var(--tangerine); text-decoration-thickness: 2px; text-underline-offset: .35em }
 .brand { margin-right: auto; gap: .22em; font-size: 2.15rem }
 .brand img { width: 1.36em; height: auto }
 .button {
@@ -63,9 +63,9 @@ nav a:hover, footer a:not(.brand):hover, .text-link:hover { text-decoration: und
 .source:hover { background: #c4f4e4 }
 .primary { background: var(--tangerine); padding: .75em 1.36em; gap: 1.05em }
 .primary:hover { background: #ff995b }
-.actions { gap: clamp(18px, 2.3vw, 38px); margin-top: clamp(22px, 2.2vw, 36px); font-weight: 715 }
-.text-link { gap: .38em; font-size: .96em }
-.text-link .icon { stroke-width: 2.5 }
+.actions { gap: clamp(14px, 1.4vw, 22px); margin-top: clamp(22px, 2.2vw, 36px); flex-wrap: wrap }
+.onboard { background: #fffdf6; font-size: 1rem; padding: .93em 1em; letter-spacing: -.012em }
+.onboard:hover, .onboard.done { background: var(--mint) }
 
 /* The coast overlaps the lighthouse at the bottom of the illustration. */
 .hero { overflow: hidden; position: relative; --tide: min(8.5vw, 134px) }
@@ -117,6 +117,13 @@ input[aria-invalid=true] { border-color: #b83114 }
 .preview samp { display: block; margin: .55em 0 1.7em }
 .preview p { margin-top: .5em; color: #d0e0e7; font-size: .93em }
 .start { background: #d3f2e7 }
+.start > .section:first-child { padding-bottom: clamp(36px, 4vw, 68px) }
+#agents { padding-top: clamp(36px, 4vw, 68px); border-top: 1px solid #10263b52 }
+#agents p { font-size: 1.05rem; margin-top: .8em }
+#agents .onboard { margin: 1.15em 0 1.4em }
+#agents summary { font-size: 1.05rem; padding: .7em 0 }
+#agent-prompt { overflow-wrap: anywhere; user-select: all }
+#skill { text-wrap: balance }
 .guides h3 { margin-bottom: 1em }
 .snippet { display: flex; position: relative; margin-top: 16px; border-radius: 11px; background: var(--ink); color: white; font-size: 1rem }
 .snippet pre { margin: auto 0; padding: 17px 58px 17px 17px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 60px }
@@ -133,9 +140,13 @@ details[open] summary::after { content: "−" }
 footer { padding: 30px 0; border-top: 1px solid #10263b52 }
 footer .brand { font-size: 1.6rem }
 .copyright { font-size: .9rem; font-weight: 500 }
-@media (max-width: 1050px) {
+@media (max-width: 1280px) {
   footer { flex-wrap: wrap }
   footer .copyright { order: 1; width: 100% }
+  header { gap: 2.5vw }
+  nav { gap: 2.5vw }
+  .actions { font-size: 1rem }
+  .onboard { font-size: .94rem; padding: .84em .88em }
 }
 
 @media (max-width: 1100px) {
@@ -144,7 +155,8 @@ footer .brand { font-size: 1.6rem }
   .hero { --tide: 8vw }
   .art { left: 47%; width: 60%; }
   .intro { padding-top: 3.5vw }
-  .actions { font-size: 1rem }
+  header { font-size: .96rem }
+  .primary { padding-inline: 1em; gap: .6em }
   .section { gap: 5% }
 }
 @media (max-width: 950px) {
@@ -155,12 +167,15 @@ footer .brand { font-size: 1.6rem }
   .steps li + li::before { width: 60% }
   .intro { padding-bottom: 40px }
   .intro p { font-size: 1rem }
-  .brand { font-size: 1.85rem }
-  header { gap: 22px; font-size: .97rem }
-  nav { gap: 20px }
-  .actions { gap: 16px }
+  .brand { font-size: 1.67rem }
+  header { gap: 1.65vw; font-size: clamp(.87rem, 1.7vw, .96rem) }
+  nav { gap: 1.65vw }
+  .source { font-size: .86rem; padding-inline: .75em }
   .primary { padding: .68em 1em; gap: .6em }
   .section { grid-template-columns: minmax(0,1fr); gap: 36px; width: min(86%,680px) }
+}
+@media (min-width: 781px) and (max-width: 985px) {
+  .actions { flex-direction: column; align-items: stretch; max-width: 336px }
 }
 @media (max-width: 780px) {
   .wrap { width: min(90%, 580px) }
@@ -175,7 +190,7 @@ footer .brand { font-size: 1.6rem }
   .example { text-align: left; margin: auto; font-size: clamp(.85rem, 3.45vw, 1.07rem); padding: 1.1em 4.2em 1.1em 1.2em; max-width: 100% }
   .example .copy { top: .8em; right: .75em; font-size: .94rem }
   .result samp { overflow-wrap: anywhere }
-  .actions { justify-content: center; gap: clamp(14px, 5vw, 32px); margin-top: 24px }
+  .actions { justify-content: center; gap: 16px; margin-top: 24px }
   .art { width: 107%; position: relative; left: -1%; bottom: auto; margin: 23px 0 -7%; max-width: 690px }
   .steps { grid-template-columns: 1fr; gap: 36px; margin-top: 38px }
   .steps li + li::before, .steps li + li::after { display: none }
@@ -184,6 +199,10 @@ footer .brand { font-size: 1.6rem }
   .section { padding-block: 54px }
   footer { gap: 13px; font-size: .88rem; flex-wrap: wrap }
   footer .brand { font-size: 1.25rem }
+}
+@media (max-width: 520px) {
+  .actions { flex-direction: column; max-width: 360px; margin-inline: auto }
+  .actions .button { width: 100%; min-height: 50px }
 }
 @media (max-width: 420px) {
   header { gap: 10px }
