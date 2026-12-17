@@ -92,3 +92,7 @@ Une installation Cargo isolée sans configuration privée demande l’URL de con
 ## Suite envisagée
 
 Tableau de bord web, statistiques historiques et distribution signée des binaires sont des évolutions distinctes du CLI et du relais. Les tests de cette livraison doivent pouvoir tourner sans compte Cloudflare.
+
+## Fiabilité vidéo et capacité simultanée
+
+Voir le [plan P0 et P1 et ses critères de validation](docs/streaming-plan.md).
