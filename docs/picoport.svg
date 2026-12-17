@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="344" viewBox="0 0 1280 344" role="img" aria-labelledby="title description">
+  <title id="title">Picoport · localhost → HTTPS</title>
+  <desc id="description">A penguin flies through an orange portal. The command picoport http 8080 --name demo connects http://127.0.0.1:8080 through a secure WebSocket to https://picoport-demo.example.com.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".6">
+      <stop stop-color="#131a32"/><stop offset="1" stop-color="#0a2931"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#ee7c35" stop-opacity=".42"/><stop offset="1" stop-color="#ee7c35" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="portal" x2=".35" y2="1">
+      <stop stop-color="#ffbe63"/><stop offset="1" stop-color="#ff6c30"/>
+    </linearGradient>
+    <linearGradient id="feathers" x2=".25" y2="1">
+      <stop stop-color="#2a4765"/><stop offset="1" stop-color="#102238"/>
+    </linearGradient>
+    <linearGradient id="snow" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#cbe8ee"/>
+    </linearGradient>
+    <pattern id="stars" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.25" fill="#b3eef1" opacity=".12"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="344" rx="26" fill="url(#sky)"/>
+  <rect width="1280" height="344" rx="26" fill="url(#stars)"/>
+
+  <!-- Portal and trail -->
+  <ellipse cx="187" cy="117" rx="149" ry="134" fill="url(#aura)"/>
+  <g transform="rotate(22 182 117)" fill="none">
+    <ellipse cx="182" cy="117" rx="73" ry="98" stroke="#ff9e59" opacity=".22" stroke-width="2"/>
+    <ellipse cx="182" cy="117" rx="64" ry="88" stroke="url(#portal)" stroke-width="14" fill="#653339"/>
+    <ellipse cx="182" cy="117" rx="63" ry="87" stroke="#ffdf92" stroke-width="3"/>
+    <ellipse cx="182" cy="117" rx="51" ry="75" stroke="#fc914c" opacity=".55" stroke-width="2"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M56 105h42m-62 23h26m12 0h44m-58 24h29" stroke="#57e5ca" stroke-width="5"/>
+    <path d="M84 82h27M76 175h14" stroke="#ffc473" stroke-width="3"/>
+  </g>
+  <path fill="#66f3d9" d="M101 26q2 15 15 16-13 2-15 17-2-15-15-17 13-1 15-16M350 159q1 10 11 12-10 2-11 12-2-10-12-12 10-2 12-12"/>
+  <path fill="#ffbc66" d="M333 45q2 13 14 15-12 1-14 15-1-14-14-15 13-2 14-15M307 177q1 8 9 10-8 1-9 10-2-9-10-10 8-2 10-10"/>
+  <circle cx="64" cy="62" r="3" fill="#fcb66b"/>
+  <circle cx="376" cy="115" r="4" fill="#6de9d2"/>
+
+  <!-- A flying penguin -->
+  <g stroke="#08172a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M164 131Q123 133 119 146q-2 7 11 9-5 10 10 8l26-7" fill="#ff983b"/>
+    <path d="M191 172q-37 25-23 32 6 3 13-2 1 11 13 2l21-24" fill="#ffae46"/>
+    <path d="M259 126c47 2 65-35 77-29 12 9-19 64-80 65" fill="url(#feathers)"/>
+    <path d="M202 113c-34 7-44-35-97-23l18 13-15 12c37-11 61 30 88 16" fill="#3fd7bc"/>
+    <path d="M197 114c-25-1-53-4-63-31l20-1 4-16q19 32 54 35" fill="#63f5d2"/>
+    <path d="M180 94c-20 8-38 27-40 48-3 30 21 51 59 51 37 0 73-25 81-66 16-22 9-59-14-74-22-15-56-14-74 7-9 10-12 23-12 34Z" fill="url(#feathers)"/>
+    <path d="M179 155q14-34 64-29l31 10c-9 29-39 52-73 54-22 0-30-10-22-35Z" fill="url(#snow)" stroke="none"/>
+    <path d="M199 110c-6-27 4-44 20-46q15-2 23 14 6-16 20-15c16 2 24 26 21 46-3 23-26 35-49 30-19-4-31-14-35-29Z" fill="url(#snow)" stroke="none"/>
+    <path d="M178 101c16 14 54 32 91 31l-6 15c-43 2-77-17-97-33Z" fill="#60f4d0"/>
+    <path d="M186 128c-26 4-54 49-41 56 10 8 52-25 54-46" fill="url(#feathers)"/>
+    <path d="M159 160q11-16 25-21" fill="none" stroke="#4b6a87" stroke-width="4"/>
+    <path d="M246 107q15-13 34-2-11 15-23 12Z" stroke-width="3.5" fill="#ffb446"/>
+  </g>
+  <g fill="#071829">
+    <ellipse cx="229" cy="96" rx="7" ry="10"/>
+    <ellipse cx="269" cy="90" rx="5.5" ry="8.5"/>
+  </g>
+  <circle cx="231" cy="92" r="2.6" fill="white"/>
+  <circle cx="270" cy="87" r="2.1" fill="white"/>
+  <ellipse cx="216" cy="111" rx="8" ry="4" fill="#ffa18c"/>
+
+  <!-- Picoport wordmark -->
+  <g transform="translate(50 233)" fill="none" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+    <g stroke="#f3fafe">
+      <path d="M6 57V2h19a18 18 0 0 1 0 36H6M63 20v37"/>
+      <path d="M113 24a19 19 0 1 0 0 28"/>
+      <circle cx="149" cy="38" r="19"/>
+    </g>
+    <circle cx="63" cy="1" r="7" fill="#ffad54"/>
+    <g stroke="#67f0cd">
+      <path d="M186 20v55"/>
+      <circle cx="205" cy="38" r="19"/>
+      <circle cx="257" cy="38" r="19"/>
+      <path d="M293 20v37m0-19q2-18 17-18M334 7v38q0 12 13 12m-23-36h22"/>
+    </g>
+  </g>
+
+  <!-- Terminal and tunnel path -->
+  <rect x="437" y="41" width="804" height="276" rx="20" fill="#030f18" opacity=".38"/>
+  <rect x="437" y="32" width="804" height="276" rx="20" fill="#091622" stroke="#365263" stroke-width="2"/>
+  <g>
+    <circle cx="472" cy="64" r="6" fill="#ff9e60"/>
+    <circle cx="494" cy="64" r="6" fill="#ffc76d"/>
+    <circle cx="516" cy="64" r="6" fill="#56ddbd"/>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <text x="1206" y="71" font-size="19" text-anchor="end" fill="#9bb6cb">Rust CLI · Cloudflare Workers</text>
+    <path d="M438 92h802M473 222h733" stroke="#233d4d" stroke-width="1.5"/>
+    <text x="471" y="145" font-size="32" fill="#edf6fa"><tspan fill="#77eccd">$ </tspan>picoport http 8080 <tspan fill="#ffb469">--name demo</tspan></text>
+    <path d="M480 175v12h17m-6-6 6 6-6 6" fill="none" stroke="#507788" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <text x="510" y="195" font-size="32" fill="#66efcf">https://picoport-demo.example.com</text>
+
+    <g font-size="22" text-anchor="middle">
+      <g transform="translate(473 252)" fill="none" stroke="#79d8d1" stroke-width="2.8" stroke-linecap="round">
+        <rect x="2" width="26" height="18" rx="3"/>
+        <path d="M0 24h30"/>
+      </g>
+      <text x="519" y="272" text-anchor="start" fill="#cfe2ef">HTTP 127.0.0.1:8080</text>
+      <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M799 264h70m-7-7 7 7-7 7" stroke="#5bdece"/>
+        <path d="M997 264h69m-7-7 7 7-7 7" stroke="#fea459"/>
+      </g>
+      <rect x="886" y="243" width="93" height="42" rx="21" fill="#13323d" stroke="#386570" stroke-width="1.7"/>
+      <text x="933" y="272" fill="#91ebdc">WSS</text>
+      <g transform="translate(1101 264)" fill="none" stroke="#ffb469" stroke-width="2.3">
+        <circle r="14"/><ellipse rx="6" ry="14"/><path d="M-14 0h28"/>
+      </g>
+      <text x="1206" y="272" text-anchor="end" fill="#ffbf7e">HTTPS</text>
+    </g>
+  </g>
+</svg>

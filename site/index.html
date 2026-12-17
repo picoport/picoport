@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Picoport — HTTPS tunnels on your own domain</title>
+  <meta name="description" content="Give localhost a public HTTPS address on your own domain. A Rust CLI and one Cloudflare Worker for your whole team.">
+  <meta name="theme-color" content="#fff9ee">
+  <link rel="canonical" href="https://picoport.github.io/">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body id="top">
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m3 13 6 6L21 5"/></symbol>
+    <symbol id="prompt" viewBox="0 0 24 24"><path d="m3 6 6 6-6 6m8 0h9"/></symbol>
+    <symbol id="return" viewBox="0 0 24 24"><path d="M4 3v8q0 3 3 3h13m-5-5 5 5-5 5"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="50" height="50">Picoport</a>
+    <nav aria-label="Main"><a href="#how">How it works</a><a href="#start">Quickstart</a><a href="#faq">FAQ</a></nav>
+    <a class="button source" href="./picoport-source.zip" download><svg class="icon"><use href="#download"/></svg>Download source</a>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap">
+        <div class="intro">
+          <h1 id="headline">Localhost,<br>meet the <span>world.<svg viewBox="0 0 230 20" aria-hidden="true"><path d="M3 16Q85-6 224 10Q230 13 215 14Q93 8 6 20Q0 21 3 16" fill="currentColor"/></svg></span></h1>
+          <p>Share a local server over HTTPS on your own domain. One Rust CLI, one Cloudflare Worker, and a link you control.</p>
+          <div class="terminal example">
+            <code><span class="dollar" aria-hidden="true">$ </span><span id="example">picoport http 8080 <b>--name demo</b></span></code>
+            <div class="result"><svg class="icon"><use href="#return"/></svg><samp>https://picoport-demo.example.com</samp></div>
+            <button type="button" class="copy" data-copy="example" aria-label="Copy demo command" title="Copy demo command"><svg class="icon"><use href="#copy"/></svg></button>
+          </div>
+          <div class="actions">
+            <a class="button primary" href="#start">Get started <svg class="icon"><use href="#arrow"/></svg></a>
+            <a class="text-link" href="#builder"><svg class="icon"><use href="#prompt"/></svg>Build a command</a>
+          </div>
+        </div>
+        <div class="art"><img src="assets/flight.svg" alt="The Picoport penguin flies through an orange portal over a seaside lighthouse." width="740" height="640"></div>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            <svg viewBox="0 0 84 70" aria-hidden="true"><rect x="11" y="5" width="62" height="46" rx="5" fill="#50d2be"/><rect x="17" y="11" width="50" height="33" rx="2" fill="#142b40"/><path d="M11 51h62l8 9q0 5-7 5H10q-7 0-7-5Z" fill="#c6f5e6"/><path d="M4 59h76m-43-4h10"/><path d="m28 20 8 7-8 7m13 0h11" stroke="#ffac57" stroke-width="4"/></svg>
+            <h3>Start on localhost</h3>
+            <p>Run your app as usual. Point Picoport at its port to open an outbound WebSocket connection.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 84 70" aria-hidden="true"><path d="M17 56a15 15 0 0 1-3-30 24 24 0 0 1 46-5 18 18 0 0 1 5 35Z" fill="#ff9953"/><path d="M19 30q4-18 20-18" fill="none" stroke="#ffe0a6"/><path d="M46 20 27 42h12l-4 18 23-26H44Z" fill="#fff5ce"/></svg>
+            <h3>Route through your Worker</h3>
+            <p>Your Cloudflare Worker assigns a hostname and forwards requests. One relay serves the whole team.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 84 70" aria-hidden="true"><circle cx="40" cy="35" r="31" fill="#67dcca"/><g fill="none"><ellipse cx="40" cy="35" rx="14" ry="31"/><path d="M11 25q30 6 58 0M11 45q30-6 58 0M40 4v62"/></g><path d="m48 37 31 11-13 4-6 13Z" fill="#fff8df"/></svg>
+            <h3>Share the HTTPS link</h3>
+            <p>Keep a named URL for your webhook or use a temporary link for a demo. Ctrl+C closes the tunnel and leaves your app running.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="builder" class="wrap section">
+      <div>
+        <h2>Build a command</h2>
+        <p>Choose your local settings, then copy the command into a terminal signed in to your relay.</p>
+        <form id="options" autocomplete="off">
+          <label>Local protocol<select id="protocol"><option value="http">HTTP</option><option value="https">HTTPS</option></select></label>
+          <label>Port<input type="text" inputmode="numeric" id="port" value="8080" required pattern="[0-9]{1,5}" maxlength="5"></label>
+          <label>Tunnel name <input id="name" value="demo" placeholder="Random" maxlength="40" spellcheck="false" autocapitalize="off"></label>
+          <label>Duration<select id="ttl"><option value="">Until stopped</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="1d">1 day</option></select></label>
+          <label class="checkbox"><input type="checkbox" id="password">Require a visitor password</label>
+        </form>
+      </div>
+      <div class="terminal preview">
+        <div class="preview-head">Command preview<button class="copy" type="button" data-copy="command" aria-label="Copy generated command"><svg class="icon"><use href="#copy"/></svg> Copy</button></div>
+        <div aria-live="polite">
+          <code><span class="dollar" aria-hidden="true">$ </span><span id="command">picoport http 8080 --name demo</span></code>
+          <samp id="url">https://picoport-demo.example.com</samp>
+          <p id="explain">Your account keeps this name between sessions.</p>
+          <p id="access">Anyone with the URL can reach the app.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="start" class="start">
+      <div class="wrap section">
+        <div>
+          <h2>Get started</h2>
+          <p>Install <a href="https://rustup.rs/">Rust and Cargo</a>, then clone <a href="https://github.com/picoport/picoport">Picoport on GitHub</a> or <a href="./picoport-source.zip" download>download and unzip the source</a>. Run these commands from the project directory.</p>
+          <div class="snippet"><pre id="install">cargo install --locked --path cli --bin picoport</pre></div>
+          <p>Make sure Cargo’s bin directory is on your <code>PATH</code>. Check the installation with <code>picoport --version</code>.</p>
+        </div>
+        <div class="guides">
+          <h3>Choose your setup</h3>
+          <details>
+            <summary>Try it on your machine</summary>
+            <p>With Node.js 22.19+ and npm installed, start the relay in one terminal. Keep its temporary token handy.</p>
+            <div class="snippet"><pre id="relay">npm --prefix worker ci
+npm --prefix worker run dev</pre></div>
+            <p>In a second terminal, start an app on port 8080. Here’s a sample if you need one.</p>
+            <div class="snippet"><pre id="sample">node -e 'require("node:http").createServer((req,res)=&gt;res.end("Picoport OK\n")).listen(8080,"127.0.0.1")'</pre></div>
+            <p>In a third terminal, set the relay URL, clear any token overrides and log in with the temporary token.</p>
+            <div class="snippet"><pre id="local">export PICOPORT_SERVER=http://127.0.0.1:8787
+unset PICOPORT_TOKEN XPO_TOKEN
+picoport login</pre></div>
+            <div class="snippet"><pre id="demo">picoport http 8080 --name demo</pre></div>
+            <p>Open <code>http://picoport-demo.localhost:8787</code>. This demo stays on your computer. Press Ctrl+C to close the tunnel.</p>
+          </details>
+          <details>
+            <summary>Join your team’s relay</summary>
+            <p>Ask for a control URL and a personal token. Replace the sample URL, then enter your token at the prompt.</p>
+            <div class="snippet"><pre id="join">export PICOPORT_SERVER=https://picoport.example.com
+unset PICOPORT_TOKEN XPO_TOKEN
+picoport login</pre></div>
+            <p>With your app running on port 8080, open a password-protected preview for 30 minutes.</p>
+            <div class="snippet"><pre id="share">picoport http 8080 --name demo --ttl 30m --password</pre></div>
+          </details>
+          <details>
+            <summary>Host a Cloudflare relay</summary>
+            <p>You’ll need a Cloudflare zone, Workers with SQLite-backed Durable Objects, Node.js 22.19+ and npm.</p>
+            <p>Set the zone and Worker name in <code>worker/wrangler.jsonc</code>. Review the configuration before deploying.</p>
+            <div class="snippet"><pre id="dry">cd worker
+npm ci
+npm run check
+npm test
+npm run dry-run</pre></div>
+            <p>Follow <a href="https://github.com/picoport/picoport#deploy-your-own-relay">Deploy your own relay</a> to deploy, attach your domain, and set up users and hostnames.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="faq">
+      <h2>Good to know</h2>
+      <div>
+        <details><summary>Who can open my link?</summary><p>Anyone with the URL can reach an unprotected tunnel. Add <code>--password</code> each time to require a visitor password. Use the username <code>picoport</code>. If your app needs its own Authorization header, use its own sign-in flow.</p></details>
+        <details><summary>Can I keep a URL across machines?</summary><p>Yes. Use <code>--name demo</code> to reserve a name on your account. From a second computer, sign in with that account, run <code>picoport stop demo</code>, then start the tunnel there with the same name.</p></details>
+        <details><summary>Do I need a Cloudflare account?</summary><p>You can try Picoport locally without one. For public URLs, one person runs the Worker on a domain managed by Cloudflare. Everyone else needs just the CLI, the control URL and a personal token.</p></details>
+        <details><summary>Does it support WebSockets?</summary><p>Yes. Picoport supports HTTP, HTTPS, streamed HTTP responses and WebSockets. The relay allows 32 simultaneous exchanges per tunnel, 8 MiB per HTTP request and 1 MiB per WebSocket message. This version does not tunnel raw TCP.</p></details>
+        <details><summary>What happens when I disconnect?</summary><p>Ctrl+C closes the tunnel. After a sudden network loss, the relay normally detects the disconnect in about 15 seconds. A named URL returns 404 while offline. The relay detaches temporary hostnames.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img width="38" height="38" src="assets/mark.svg" alt="">Picoport</a>
+    <span class="copyright">© 2026 LazyLuigi · <a rel="license" href="https://github.com/picoport/picoport/blob/main/LICENSE">GPL-3.0-only</a></span>
+    <a href="https://github.com/picoport/picoport">GitHub ↗</a>
+    <a href="./picoport-source.zip" download>Download source</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+  <div id="status" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+.DS_Store
+/cli/target/
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+!.env.example
+*.log
+/worker/dist/
+/worker/wrangler.production.jsonc
+/worker/.test-dist/
+/tmp/
+/.cargo/config.toml
+/worker/.cf-bin
+/site/picoport-source.zip

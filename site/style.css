@@ -1,0 +1,207 @@
+@font-face {
+  font-family: Bricolage;
+  src: url("assets/bricolage.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --ink: #10263b;
+  --paper: #fff9ee;
+  --tangerine: #ff8248;
+  --mint: #72ebcf;
+  --body: #30455a;
+  --type: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ol, p, pre { margin: 0 }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 475 1.125rem/1.5 Bricolage, system-ui, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { color: var(--ink); background: #ffbc89 }
+a { color: inherit; text-underline-offset: .17em }
+button, select, input { font: inherit; color: inherit }
+a, button, select, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button, select, summary { cursor: pointer }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #22867c;
+  outline-offset: 4px;
+}
+code, pre, samp { font-family: var(--type); font-optical-sizing: auto; font-size: .9em }
+h1, h2, h3, .brand { font-weight: 800; line-height: 1.03; letter-spacing: -.039em; font-variation-settings: "opsz" 60 }
+h2 { font-size: clamp(2.35rem, 3.9vw, 3.9rem) }
+h3 { font-size: clamp(1.45rem, 2vw, 1.85rem); letter-spacing: -.035em }
+p { color: var(--body) }
+.wrap { width: min(86%, 1280px); margin-inline: auto }
+.icons, .skip:not(:focus) { position: absolute; width: 0; height: 0; overflow: hidden }
+.skip:focus { position: fixed; top: 0; left: 0; padding: 1em; background: white; z-index: 4 }
+.icon { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+header, footer, nav, .brand, .actions, .button, .text-link, .result, .copy, .preview-head { display: flex; align-items: center }
+header, footer { gap: clamp(1.5rem, 4vw, 4.5rem); font-size: 1.04rem; font-weight: 650 }
+header { padding: clamp(21px, 2vw, 36px) 0 }
+nav { gap: clamp(26px, 3vw, 58px) }
+header a, footer a, .actions a { text-decoration: none }
+nav a:hover, footer a:not(.brand):hover, .text-link:hover { text-decoration: underline; text-decoration-color: var(--tangerine); text-decoration-thickness: 2px; text-underline-offset: .35em }
+.brand { margin-right: auto; gap: .22em; font-size: 2.15rem }
+.brand img { width: 1.36em; height: auto }
+.button {
+  gap: .61em;
+  justify-content: center;
+  font-weight: 730;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: .67em 1.16em;
+  box-shadow: 0 3px var(--ink);
+  transition: transform .18s, box-shadow .18s, background-color .18s;
+}
+.button:hover { transform: translateY(-2px); box-shadow: 0 5px var(--ink) }
+.button:active { transform: translateY(3px); box-shadow: none }
+.source { font-size: .96rem; border-radius: 11px; padding: .6em 1.08em; box-shadow: 0 2px var(--ink); background: #fffdf6 }
+.source:hover { background: #c4f4e4 }
+.primary { background: var(--tangerine); padding: .75em 1.36em; gap: 1.05em }
+.primary:hover { background: #ff995b }
+.actions { gap: clamp(18px, 2.3vw, 38px); margin-top: clamp(22px, 2.2vw, 36px); font-weight: 715 }
+.text-link { gap: .38em; font-size: .96em }
+.text-link .icon { stroke-width: 2.5 }
+
+/* The coast overlaps the lighthouse at the bottom of the illustration. */
+.hero { overflow: hidden; position: relative; --tide: min(8.5vw, 134px) }
+.hero::after { content: ""; height: var(--tide); background: url(assets/sea.svg) center bottom / 100% 100% no-repeat; display: block; position: relative; bottom: -1px }
+.hero .wrap { position: relative }
+.intro { padding: clamp(42px, 5vw, 85px) 0 clamp(58px, 6vw, 99px); position: relative; z-index: 1; width: 52% }
+h1 { font-size: clamp(3rem, 5.95vw, 5.65rem); line-height: .98; letter-spacing: -.043em; white-space: nowrap }
+h1 span { color: #eb5a2a; position: relative }
+h1 svg { position: absolute; width: 105%; left: -1%; bottom: -.032em; transform: rotate(-1deg); color: #ff8248 }
+.intro p { margin: 1.4em 0; font-size: clamp(1.05rem, 1.5vw, 1.38rem); line-height: 1.45; max-width: 24em; letter-spacing: -.014em; text-wrap: balance }
+.art { width: 62%; position: absolute; bottom: calc(-1 * var(--tide) * .46); left: 46.5%; pointer-events: none }
+.art img { width: 100%; height: auto; display: block }
+.terminal { background: var(--ink); color: #f9f8ec; position: relative; border-radius: 17px }
+.example { width: fit-content; padding: 1.24em 4.3em 1.24em 1.4em; box-shadow: 0 5px #0f2c4117; font-size: clamp(.92rem, 1.27vw, 1.27rem); line-height: 1.4 }
+.example b { color: #ffb677; font-weight: inherit }
+.dollar, .result, .preview samp { color: var(--mint) }
+.result { margin-top: .5em; gap: .25em }
+.result .icon { width: .9em; height: .9em; stroke-width: 2; color: #a0b7bc }
+.copy { padding: .5em; border: 1px solid #ffffff3d; border-radius: 9px; color: #d7e6ea; background: #ffffff08; font-size: 1rem; gap: .5em }
+.copy:is(:hover, :focus-visible) { background: #ffffff20; color: white }
+.copy:disabled { opacity: .35; cursor: default }
+.example .copy, .snippet .copy { position: absolute; right: 1.05em; top: 1em }
+.copy.done { color: var(--mint) }
+#status { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; border-radius: 20px; box-shadow: 0 6px 24px #10263b29; z-index: 3 }
+#status:not(:empty) { padding: .5em 1.5em; border: 1px solid #ffffff47; width: max-content; max-width: 90% }
+.how { background: var(--ink); color: var(--paper); text-align: center; padding: clamp(40px, 4vw, 74px) 0 clamp(70px, 7vw, 118px) }
+.how h2::after { content: "."; color: var(--tangerine) }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6%; margin-top: 55px; padding: 0 }
+.steps li { position: relative }
+.steps li + li::before { content: ""; position: absolute; width: 75%; height: 1px; border-top: 2px dashed #598291; right: 75%; top: 35px }
+.steps li + li::after { content: ""; position: absolute; top: 31px; right: 75%; transform: rotate(45deg); border: solid var(--mint); border-width: 2px 2px 0 0; width: 8px; height: 8px }
+.steps svg { width: 84px; height: 70px; stroke: #081522; stroke-width: 3.2px; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 20px }
+.steps p { color: #d0e0e7; margin: .87em auto 0; font-size: 1.05rem; max-width: 21em }
+
+.section { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); gap: 8%; padding-block: clamp(68px, 7vw, 124px) }
+.section p { margin-top: 1.1em }
+.section p a { font-weight: 680 }
+.section p code { color: var(--ink); font-size: .86em; overflow-wrap: anywhere }
+#builder { align-items: center }
+form { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-top: 28px }
+label { font-weight: 660; font-size: 1rem }
+input, select { display: block; width: 100%; padding: 11px 12px; margin: 6px 0 0; border: 1.5px solid #79919a; border-radius: 9px; background: #fffdfa; font-weight: 515 }
+input[aria-invalid=true] { border-color: #b83114 }
+.checkbox { display: flex; align-items: center; gap: .6em; grid-column: 1/-1; cursor: pointer }
+.checkbox input { margin: 0; width: 1.2em; height: 1.2em; accent-color: var(--ink) }
+.preview { padding: clamp(21px, 3vw, 46px); box-shadow: 5px 6px #75d7c6; overflow-wrap: anywhere }
+.preview-head { justify-content: space-between; border-bottom: 1px solid #ffffff3d; padding-bottom: 20px; font-size: 1.17rem; font-weight: 680 }
+.preview code { display: block; margin-top: 1.6em; font-size: 1em }
+.preview samp { display: block; margin: .55em 0 1.7em }
+.preview p { margin-top: .5em; color: #d0e0e7; font-size: .93em }
+.start { background: #d3f2e7 }
+.guides h3 { margin-bottom: 1em }
+.snippet { display: flex; position: relative; margin-top: 16px; border-radius: 11px; background: var(--ink); color: white; font-size: 1rem }
+.snippet pre { margin: auto 0; padding: 17px 58px 17px 17px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 60px }
+.snippet .copy { top: 10px; right: 10px }
+details { border-top: 1px solid #10263b52 }
+details:last-child { border-bottom: 1px solid #10263b52 }
+details[open] { padding-bottom: 1.35rem }
+details[open] summary { padding-bottom: 0 }
+details p { font-size: 1.05rem }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; list-style: none; font-size: clamp(1.15rem, 1.5vw, 1.5rem); font-weight: 680; letter-spacing: -.025em; padding: 18px 0 }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; font-size: 1.3em; line-height: 1; font-weight: 500 }
+details[open] summary::after { content: "−" }
+footer { padding: 30px 0; border-top: 1px solid #10263b52 }
+footer .brand { font-size: 1.6rem }
+.copyright { font-size: .9rem; font-weight: 500 }
+@media (max-width: 1050px) {
+  footer { flex-wrap: wrap }
+  footer .copyright { order: 1; width: 100% }
+}
+
+@media (max-width: 1100px) {
+  .wrap { width: 90% }
+  .intro p { max-width: 94% }
+  .hero { --tide: 8vw }
+  .art { left: 47%; width: 60%; }
+  .intro { padding-top: 3.5vw }
+  .actions { font-size: 1rem }
+  .section { gap: 5% }
+}
+@media (max-width: 950px) {
+  .art { width: 59%; left: 48% }
+  .example { font-size: .88rem; padding-left: 1em; padding-right: 3.85em }
+  .example .copy { right: .6em }
+  .steps { gap: 3% }
+  .steps li + li::before { width: 60% }
+  .intro { padding-bottom: 40px }
+  .intro p { font-size: 1rem }
+  .brand { font-size: 1.85rem }
+  header { gap: 22px; font-size: .97rem }
+  nav { gap: 20px }
+  .actions { gap: 16px }
+  .primary { padding: .68em 1em; gap: .6em }
+  .section { grid-template-columns: minmax(0,1fr); gap: 36px; width: min(86%,680px) }
+}
+@media (max-width: 780px) {
+  .wrap { width: min(90%, 580px) }
+  header { padding-top: 23px; padding-bottom: 0 }
+  header nav { display: none }
+  header .brand { font-size: 1.78rem }
+  .source { font-size: .84rem; padding: .55em .8em; gap: .4em }
+  .intro { width: 100%; padding: 46px 0 0; text-align: center }
+  h1 { font-size: clamp(2.4rem, 11.6vw, 4.7rem) }
+  .intro p { font-size: clamp(1rem, 3.9vw, 1.2rem); max-width: 25em; margin: 1.5em auto 1.25em; text-wrap: balance }
+  .hero { --tide: clamp(56px, 12vw, 95px) }
+  .example { text-align: left; margin: auto; font-size: clamp(.85rem, 3.45vw, 1.07rem); padding: 1.1em 4.2em 1.1em 1.2em; max-width: 100% }
+  .example .copy { top: .8em; right: .75em; font-size: .94rem }
+  .result samp { overflow-wrap: anywhere }
+  .actions { justify-content: center; gap: clamp(14px, 5vw, 32px); margin-top: 24px }
+  .art { width: 107%; position: relative; left: -1%; bottom: auto; margin: 23px 0 -7%; max-width: 690px }
+  .steps { grid-template-columns: 1fr; gap: 36px; margin-top: 38px }
+  .steps li + li::before, .steps li + li::after { display: none }
+  .steps svg { width: 68px; height: 57px; margin-bottom: 10px }
+  .steps p { margin-top: 10px }
+  .section { padding-block: 54px }
+  footer { gap: 13px; font-size: .88rem; flex-wrap: wrap }
+  footer .brand { font-size: 1.25rem }
+}
+@media (max-width: 420px) {
+  header { gap: 10px }
+  header .brand { font-size: 1.48rem }
+  .source { font-size: .8rem; padding-inline: .62em }
+  .actions { font-size: .94rem }
+  .example { font-size: 3.51vw; width: 100% }
+  .example .copy { font-size: .81rem }
+  .preview { font-size: 1rem }
+  footer .brand { width: 100% }
+}
+@media (max-width: 355px) {
+  .actions { font-size: .84rem }
+  .example { font-size: 3.15vw }
+  h1 { font-size: 11.4vw }
+  form { gap: 10px }
+  .intro { padding-top: 34px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth }
+}

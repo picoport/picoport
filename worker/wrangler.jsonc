@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "picoport-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "PICOPORT_DOMAIN": "example.com",
+    "PICOPORT_SERVICE": "picoport-relay"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "TUNNELS", "class_name": "Tunnel" },
+      { "name": "DIRECTORY", "class_name": "Directory" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Tunnel", "Directory"] }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "picoport-relay",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "check": "tsc --noEmit && prettier --check src scripts test test-hosts",
+    "format": "prettier --write src scripts test test-hosts",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "dry-run": "wrangler deploy --dry-run --outdir dist",
+    "token": "node scripts/token.mjs",
+    "test:hosts": "npm run dry-run && node --test test-hosts/*.test.mjs",
+    "enable-domains": "node scripts/enable-domains.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "miniflare": "5.20261210.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "wrangler": "4.175.0",
+    "ws": "8.23.3"
+  }
+}
