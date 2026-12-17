@@ -24,9 +24,9 @@ Les essais de charge utilisent exclusivement une origine jetable et un relais lo
 
 ## Mesure et critères
 
-- [ ] Créer un banc reproductible qui ne peut viser que la boucle locale, avec quatre flux HTTP 206 par spectateur, environ 15,5 Mbit/s au total, des requêtes courtes et un contrôle de récupération.
-- [ ] Mesurer la référence à un canal puis la nouvelle version à 32, 64, 128 et 256 échanges, en augmentant progressivement la charge et en incluant un point de saturation.
-- [ ] Refaire les points proches de la limite et comparer les résultats à une lecture de véritables vidéos dans des navigateurs isolés. Contrôler les erreurs, les délais de démarrage, le manque de données en lecture, les lectures simultanées et la libération des places.
+- [x] Créer un banc reproductible qui ne peut viser que la boucle locale, avec quatre flux HTTP 206 par spectateur, environ 15,5 Mbit/s au total, des requêtes courtes et un contrôle de récupération.
+- [x] Mesurer la référence à un canal puis la nouvelle version à 32, 64, 128 et 256 échanges, en augmentant progressivement la charge et en incluant un point de saturation.
+- [x] Refaire les points proches de la limite et comparer les résultats à une lecture de véritables vidéos dans des navigateurs isolés. Contrôler les erreurs, les délais de démarrage, le manque de données en lecture, les lectures simultanées et la libération des places.
 - [ ] Rapporter les conditions, les mesures et la première limite observée, sans extrapoler une garantie de disponibilité Internet.
 
 Un palier passe si chaque flux livre les données prévues à temps avec un premier octet avant 2 s et une seconde de préchargement, si les requêtes courtes passent en 1 s maximum et si le relais récupère en 2 s maximum. Le test doit aussi établir que l’on peut encore demander une page après saturation. Les résultats décrivent ce matériel et ce profil de charge.

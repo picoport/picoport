@@ -1,4 +1,4 @@
-.PHONY: build check install-dev release site test test-e2e
+.PHONY: build check install-dev load release site test test-e2e
 export WRANGLER_SEND_METRICS := false
 export WRANGLER_HIDE_BANNER := true
 
@@ -11,6 +11,12 @@ build:
 
 release:
 	cargo build --release --locked --manifest-path cli/Cargo.toml
+
+# Local preview only. Use a separate target directory from any installed binary.
+LOAD_TARGET ?= $(CURDIR)/tmp/load-target
+load:
+	@CARGO_TARGET_DIR="$(abspath $(LOAD_TARGET))" cargo build --release --locked --manifest-path cli/Cargo.toml --bin picoport
+	@PICOPORT_TEST_BIN_DIR="$(abspath $(LOAD_TARGET))/release" node tests/load.mjs $(LOAD_ARGS)
 
 # The static page links to a snapshot of committed sources, never local credentials.
 site:

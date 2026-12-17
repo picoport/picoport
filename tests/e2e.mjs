@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { get } from "node:http";
+import { createServer, get } from "node:http";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -28,6 +28,120 @@ describe("Picoport · binaire Rust et relais Cloudflare local", async () => {
   } = await sandbox({ after });
   const offline = (name) =>
     until(async () => (await visit(name)).status === 404);
+
+  test("les lectures interrompues libèrent l’origine et les canaux du relais", async (t) => {
+    let active = 0;
+    const chunk = Buffer.alloc(65536, 7);
+    const media = createServer((req, res) => {
+      if (req.url !== "/movie") return res.writeHead(204).end();
+      active++;
+      res.writeHead(206, { "content-type": "video/mp4" });
+      const interval = setInterval(() => {
+        if (!res.writableNeedDrain) res.write(chunk);
+      }, 10);
+      res.once("close", () => {
+        active--;
+        clearInterval(interval);
+      });
+    });
+    media.listen(0, "127.0.0.1");
+    await once(media, "listening");
+    t.after(() => {
+      media.closeAllConnections();
+      media.close();
+    });
+    const live = await start(t, alice, media.address().port, [
+      "--connections",
+      "2",
+    ]);
+    const { host, port } = new URL(live.url);
+    const stats = () => api("sessions/" + live.name + "/metrics", alice);
+    const open = async () => {
+      const req = get({
+        host: "127.0.0.1",
+        port,
+        path: "/movie",
+        headers: { host, range: "bytes=0-" },
+        signal: AbortSignal.timeout(6000),
+      });
+      const [res] = await once(req, "response");
+      assert.equal(res.statusCode, 206);
+      await once(res, "data");
+      res.pause();
+      return res;
+    };
+    for (let i = 0; i < 3; i++) {
+      const readers = await Promise.all(Array.from({ length: 4 }, open));
+      assert.equal(active, 4);
+      assert.equal((await stats()).bulk, 4);
+      for (const stream of readers) stream.destroy();
+      await until(
+        async () => active === 0 && (await stats()).active === 0,
+        2500,
+      );
+    }
+    assert.equal((await visit(live.name, "/empty")).status, 204);
+    assert.equal((await stats()).cancelled, 12);
+  });
+
+  test("plusieurs canaux, un propriétaire, une URL et un arrêt commun", async (t) => {
+    const pass = randomBytes(10).toString("hex");
+    const live = await start(
+      t,
+      alice,
+      main,
+      ["--connections", "2", "--password"],
+      { password: pass },
+    );
+    const path = "sessions/" + live.name + "/metrics";
+    assert.equal((await api(path, paul)).status, 404);
+    assert.equal((await api(path, "0".repeat(64))).status, 401);
+    assert.equal((await visit(live.name)).status, 401);
+    const replies = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        visit(live.name, "/preview", {
+          headers: {
+            authorization: basic(pass),
+            "x-picoport-peer": "untrusted",
+            "x-picoport-join": "hidden",
+          },
+        }),
+      ),
+    );
+    for (const response of replies) {
+      assert.equal(response.status, 200);
+      assert.doesNotMatch(
+        response.data.toString(),
+        /untrusted|hidden|x-picoport-peer/,
+      );
+    }
+    const metrics = JSON.parse(await run(t, alice, "stats", live.name));
+    assert.equal(metrics.channels, 2);
+    assert.equal(metrics.capacity, 64);
+    assert.equal(metrics.completed, replies.length);
+    assert.equal(metrics.active, 0);
+    assert.ok(metrics.bytes > 0);
+    assert.ok(Object.values(metrics).every(Number.isFinite));
+    assert.equal((await api("sessions", alice)).sessions.length, 1);
+    await run(t, alice, "stop", live.name);
+    await live.exit();
+    await offline(live.name);
+    assert.equal((await api(path, alice)).status, 404);
+  });
+
+  test("l'expiration du premier canal termine aussi les canaux secondaires", async (t) => {
+    const live = await start(t, alice, main, [
+      "--connections",
+      "3",
+      "--ttl",
+      "2s",
+      "--name",
+      "test-ttl",
+    ]);
+    assert.equal((await api("sessions/test-ttl/metrics", alice)).channels, 3);
+    await live.exit(4500);
+    await offline(live.name);
+  });
 
   test("authentification, profil isolé et suppression du jeton", async (t) => {
     const bad = "0".repeat(64);

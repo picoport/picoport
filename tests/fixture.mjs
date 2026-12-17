@@ -17,11 +17,10 @@ const require = createRequire(join(worker, "package.json"));
 const { WebSocket, WebSocketServer } = require("ws");
 const windows = process.platform === "win32";
 const cli = (name) =>
-  fileURLToPath(
-    new URL(
-      "../cli/target/debug/" + name + (windows ? ".exe" : ""),
-      import.meta.url,
-    ),
+  join(
+    process.env.PICOPORT_TEST_BIN_DIR ??
+      fileURLToPath(new URL("../cli/target/debug/", import.meta.url)),
+    name + (windows ? ".exe" : ""),
   );
 const loopback = "127.0.0.1";
 
@@ -261,7 +260,7 @@ export async function secureOrigin(t) {
   return { port, ca: join(dir, "ca.pem") };
 }
 
-export async function sandbox(t) {
+export async function sandbox(t, { uplinkMbps = 0, rttMs = 0 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "picoport-e2e-"));
   const config = join(dir, "config");
   const envFile = join(dir, "empty.env");
@@ -275,6 +274,12 @@ export async function sandbox(t) {
   const other = await origin(t, "other");
   const port = await freePort();
   const server = "http://" + loopback + ":" + port;
+  const controlPort =
+    uplinkMbps || rttMs
+      ? await (
+          await import("./limited-uplink.mjs")
+        ).limitedUplink(t, port, uplinkMbps, rttMs)
+      : port;
 
   // Keep the developer's tokens, Worker persistence and Picoport profile outside this test.
   const env = Object.fromEntries(
@@ -336,7 +341,7 @@ export async function sandbox(t) {
     const prefix = legacy ? "XPO" : "PICOPORT";
     return launch(t, cli(legacy ? "xpo" : "picoport"), args, {
       ...env,
-      [prefix + "_SERVER"]: server,
+      [prefix + "_SERVER"]: "http://" + loopback + ":" + controlPort,
       [prefix + "_CONFIG_DIR"]: config,
       ...(key && { [prefix + "_TOKEN"]: key }),
       ...(password && { [prefix + "_PASSWORD"]: password }),
@@ -361,8 +366,11 @@ export async function sandbox(t) {
         /http:\/\/picoport-([a-z0-9-]+)\.localhost:(\d+)/,
       );
     });
-    assert.equal(Number(match[2]), port);
-    return { ...job, url: match[0], name: match[1] };
+    assert.ok([port, controlPort].includes(Number(match[2])));
+    // Only the CLI's relay sockets cross the simulated home connection.
+    const url = new URL(match[0]);
+    url.port = String(port);
+    return { ...job, url: url.origin, name: match[1] };
   }
 
   // Set the HTTP Host explicitly instead of relying on wildcard localhost resolution.
