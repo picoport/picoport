@@ -20,14 +20,30 @@ A Rust CLI connects outbound to a Cloudflare Worker shared by your team. Develop
 
 ## Install the client
 
-Install [stable Rust and Cargo](https://rustup.rs/). Clone the repository or extract the [source archive](https://picoport.github.io/picoport-source.zip). The examples use a POSIX shell.
+Install [stable Rust and Cargo](https://rustup.rs/). With curl and Bash available, run this from any directory.
+
+```sh
+curl -fsSL https://picoport.github.io/install.sh | bash
+```
+
+The [installer](site/install.sh) builds only the `picoport` client from GitHub. It uses Cargo’s installation directory and leaves your shell profile alone. If the system Cargo cannot start, it tries the stable toolchain through rustup. To run Cargo directly, use this equivalent command.
+
+```sh
+cargo install --locked --git https://github.com/picoport/picoport.git --bin picoport
+```
+
+Check with `picoport --version`. If your shell cannot find it, add Cargo’s bin directory (usually `$HOME/.cargo/bin`) to your `PATH`. If your team already has a relay, [sign in](#join-an-existing-relay).
+
+### Get the source
+
+The local demo and the Cloudflare deployment use the `worker/` directory. Clone the repository or extract the [source archive](https://picoport.github.io/picoport-source.zip).
 
 ```sh
 git clone https://github.com/picoport/picoport.git
 cd picoport
 ```
 
-From the project directory containing `cli/` and `worker/`, install the client.
+**Optional local build.** To install the client from your checkout into a separate directory, run the following from the folder containing `cli/` and `worker/`.
 
 ```sh
 cargo install --locked --path cli --bin picoport --root "$HOME/.local/share/picoport"
@@ -55,7 +71,7 @@ To build your team’s control URL into the binary, run `export PICOPORT_DEFAULT
 
 ## Try it locally
 
-This demo runs entirely on your machine with Node.js 22.19+, npm and the installed client. No Cloudflare account required. Open three terminals at the repository root with no personal tokens in your environment.
+This demo runs entirely on your machine with Node.js 22.19+, npm and the installed client. No Cloudflare account required. [Get the source](#get-the-source) and open three terminals at the repository root with no personal tokens in your environment.
 
 **Terminal 1 · Relay.** Keep the temporary `dev` token handy. It changes whenever the relay starts.
 
@@ -73,7 +89,6 @@ node -e 'require("node:http").createServer((req,res)=>res.end("Picoport OK\n")).
 **Terminal 3 · Tunnel.** Enter the token printed in terminal 1.
 
 ```sh
-export PATH="$HOME/.local/share/picoport/bin:$PATH"
 export PICOPORT_SERVER=http://127.0.0.1:8787
 unset PICOPORT_TOKEN XPO_TOKEN
 picoport login
@@ -90,7 +105,7 @@ Expect `200` and `Picoport OK`. Press Ctrl+C in terminal 3 and repeat the reques
 
 ## Deploy your own relay
 
-One operator sets this up for the team. You need an active Cloudflare zone, Workers with SQLite-backed Durable Objects, Node.js 22.19+ and npm. Use a dedicated domain when other people will host applications, especially if your main domain sets cookies on subdomains.
+One operator sets this up for the team. [Get the source](#get-the-source) and start in the project root. You need an active Cloudflare zone, Workers with SQLite-backed Durable Objects, Node.js 22.19+ and npm. Use a dedicated domain when other people will host applications, especially if your main domain sets cookies on subdomains.
 
 **1 · Set your zone.** Edit [worker/wrangler.jsonc](worker/wrangler.jsonc) before deploying. Replace `vars.PICOPORT_DOMAIN` with your zone, without a scheme or path. Pick an unused Worker name and set both `name` and `vars.PICOPORT_SERVICE` to it. Keep the Durable Object bindings and SQLite migration. The setup script expects strict JSON in this file. Here we use `picoport-relay` and `example.com`.
 

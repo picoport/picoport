@@ -96,15 +96,16 @@
       <div class="wrap section">
         <div>
           <h2>Get started</h2>
-          <p>Install <a href="https://rustup.rs/">Rust and Cargo</a>, then clone <a href="https://github.com/picoport/picoport">Picoport on GitHub</a> or <a href="./picoport-source.zip" download>download and unzip the source</a>. Run these commands from the project directory.</p>
-          <div class="snippet"><pre id="install">cargo install --locked --path cli --bin picoport</pre></div>
-          <p>Make sure Cargo’s bin directory is on your <code>PATH</code>. Check the installation with <code>picoport --version</code>.</p>
+          <p>With <a href="https://rustup.rs/">Rust and Cargo</a> installed, run this from any directory. The script builds the Picoport client from GitHub.</p>
+          <div class="snippet"><pre id="install">curl -fsSL https://picoport.github.io/install.sh | bash</pre></div>
+          <p><a href="https://github.com/picoport/picoport/blob/main/site/install.sh">Read the script</a> or <a href="https://github.com/picoport/picoport#install-the-client">use Cargo directly</a>.</p>
+          <p>Check with <code>picoport --version</code>. If your shell can’t find it, add Cargo’s bin directory to your <code>PATH</code>.</p>
         </div>
         <div class="guides">
           <h3>Choose your setup</h3>
           <details>
             <summary>Try it on your machine</summary>
-            <p>With Node.js 22.19+ and npm installed, start the relay in one terminal. Keep its temporary token handy.</p>
+            <p>For the local relay, <a href="./picoport-source.zip" download>download and unzip the source</a>. With Node.js 22.19+ and npm installed, run these commands from the folder containing <code>worker/</code>. Keep the temporary token handy.</p>
             <div class="snippet"><pre id="relay">npm --prefix worker ci
 npm --prefix worker run dev</pre></div>
             <p>In a second terminal, start an app on port 8080. Here’s a sample if you need one.</p>
@@ -128,7 +129,7 @@ picoport login</pre></div>
           <details>
             <summary>Host a Cloudflare relay</summary>
             <p>You’ll need a Cloudflare zone, Workers with SQLite-backed Durable Objects, Node.js 22.19+ and npm.</p>
-            <p>Set the zone and Worker name in <code>worker/wrangler.jsonc</code>. Review the configuration before deploying.</p>
+            <p><a href="./picoport-source.zip" download>Download and unzip the source</a>. From the project root, set the zone and Worker name in <code>worker/wrangler.jsonc</code> and check your configuration.</p>
             <div class="snippet"><pre id="dry">cd worker
 npm ci
 npm run check

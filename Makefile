@@ -22,6 +22,7 @@ test-e2e: build
 	node --test tests/e2e.mjs
 
 test: test-e2e
+	node --test tests/installer.test.mjs
 	cargo test --locked --manifest-path cli/Cargo.toml
 	npm --prefix worker test
 

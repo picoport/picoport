@@ -12,7 +12,7 @@ make site
 
 Open `site/index.html` directly. The fonts, artwork and scripts are local. For a local HTTP preview, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory site` and visit [the local page](http://127.0.0.1:8000).
 
-Check that the demo command copies correctly, that a blank name drops `--name` and that an invalid port disables copying. The downloaded ZIP should contain an English README, the CLI and the Worker.
+Check that the demo command copies correctly, that a blank name drops `--name` and that an invalid port disables copying. The downloaded ZIP should contain an English README, the CLI and the Worker. Run `node --test tests/installer.test.mjs` to check the [installer](../site/install.sh) with simulated Cargo and rustup commands.
 
 ## GitHub Pages
 
@@ -20,7 +20,7 @@ The [Picoport website](https://picoport.github.io/) is published from the root o
 
 Run `make site` after committing the intended release. It packages the selected files from `HEAD`, so uncommitted changes and ignored local settings are excluded.
 
-Place the **contents** of `site/` at the publishing root of the Pages repository, including `.nojekyll` and `picoport-source.zip`. Copy the project’s [GPL v3 license](../LICENSE) to that root as well. The archive is generated locally and ignored in the development repository. All asset paths are relative. There is no backend, package manager or Cloudflare token involved in serving the website.
+Place the **contents** of `site/` at the publishing root of the Pages repository, including `.nojekyll`, `install.sh` and `picoport-source.zip`. Copy the project’s [GPL v3 license](../LICENSE) to that root as well. The archive is generated locally and ignored in the development repository. After deployment, compare [the published installer](https://picoport.github.io/install.sh) with the tracked script. The website needs no backend, package manager or Cloudflare token.
 
 ## Assets
 
