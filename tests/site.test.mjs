@@ -31,11 +31,19 @@ test("the static search and social previews describe the canonical homepage", ()
   assert.equal(meta("og:url"), home);
   assert.equal(meta("og:type"), "website");
   assert.equal(meta("twitter:card"), "summary_large_image");
+  assert.equal(meta("twitter:site"), "@theLazyLuigi");
   for (const prefix of ["og", "twitter"]) {
     assert.equal(meta(prefix + ":title"), title);
     assert.equal(meta(prefix + ":description"), meta("description"));
   }
 });
+
+function checkPng(path, width, height) {
+  const png = readFileSync(new URL(path, site));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), width, path);
+  assert.equal(png.readUInt32BE(20), height, path);
+}
 
 test("both previews use the published PNG at its actual dimensions", () => {
   const url = new URL(meta("og:image"));
@@ -43,8 +51,50 @@ test("both previews use the published PNG at its actual dimensions", () => {
   assert.equal(meta("twitter:image"), url.href);
   assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
   assert.equal(meta("og:image:type"), "image/png");
-  const png = readFileSync(new URL("." + url.pathname, site));
-  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
-  assert.equal(png.readUInt32BE(16), Number(meta("og:image:width")));
-  assert.equal(png.readUInt32BE(20), Number(meta("og:image:height")));
+  checkPng(
+    "." + url.pathname,
+    Number(meta("og:image:width")),
+    Number(meta("og:image:height")),
+  );
+});
+
+function link(rel, size) {
+  const tag = head
+    .match(/<link\s+[^>]*>/g)
+    .find(
+      (tag) =>
+        tag.includes(`rel="${rel}"`) &&
+        (!size || tag.includes(`sizes="${size}"`)),
+    );
+  assert.ok(tag, `Missing ${rel} ${size || ""}`);
+  return tag.match(/href="([^"]+)"/)[1];
+}
+
+test("browser and iOS icons have the declared sizes", () => {
+  checkPng(link("icon", "32x32"), 32, 32);
+  checkPng(link("icon", "96x96"), 96, 96);
+  checkPng(link("apple-touch-icon", "180x180"), 180, 180);
+  const ico = readFileSync(new URL("favicon.ico", site));
+  assert.equal(ico.readUInt32LE(0), 0x00010000);
+  const sizes = Array.from(
+    { length: ico.readUInt16LE(4) },
+    (_, i) => `${ico[6 + i * 16]}x${ico[7 + i * 16]}`,
+  );
+  assert.equal(link("icon", sizes.sort().join(" ")), "favicon.ico");
+});
+
+test("the web app manifest launches Picoport and references real launcher icons", () => {
+  const path = link("manifest");
+  const manifest = JSON.parse(readFileSync(new URL(path, site), "utf8"));
+  assert.equal(manifest.name, meta("og:site_name"));
+  assert.equal(manifest.theme_color, meta("theme-color"));
+  assert.equal(new URL(manifest.start_url, new URL(path, home)).href, home);
+  for (const size of ["192x192", "512x512"]) {
+    assert.ok(manifest.icons.some((i) => i.sizes === size && !i.purpose));
+  }
+  assert.ok(manifest.icons.some((i) => i.purpose === "maskable"));
+  for (const icon of manifest.icons) {
+    assert.equal(icon.type, "image/png");
+    checkPng(icon.src, ...icon.sizes.split("x").map(Number));
+  }
 });

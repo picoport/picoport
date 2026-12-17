@@ -34,6 +34,18 @@ node --test tests/site.test.mjs
 
 Check the image at thumbnail size. If the design changes, update both image descriptions in the HTML. After publishing, verify that the [public image](https://picoport.github.io/assets/picoport-social.png) loads directly. The [Meta Sharing Debugger](https://developers.facebook.com/tools/debug/) can refresh an older preview for `https://picoport.github.io/`.
 
+## Browser and home screen icons
+
+The browser icons, Apple touch icon and [web app manifest](../site/site.webmanifest) use the same [penguin mark](../site/assets/mark.svg). After changing the mark, regenerate the committed files from the repository root with ImageMagick 7 and Node.js. The optional generator loads Sharp from a local tools directory ignored by Git.
+
+```sh
+npm install --prefix tmp/icon-tools --no-save sharp
+NODE_PATH="$PWD/tmp/icon-tools/node_modules" node docs/render-icons.cjs
+node --test tests/site.test.mjs
+```
+
+In the manifest, keep the maskable icon's extra padding so the scarf stays visible on circular launchers. The manifest describes a shortcut to the website. Opening a tunnel still requires the CLI.
+
 ## GitHub Pages
 
 The [Picoport website](https://picoport.github.io/) is published from the root of `main` in [picoport/picoport.github.io](https://github.com/picoport/picoport.github.io). The [project repository](https://github.com/picoport/picoport) contains the source files for both the tool and the website.

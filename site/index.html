@@ -8,6 +8,15 @@
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#fff9ee">
   <link rel="canonical" href="https://picoport.github.io/">
+  <link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" sizes="16x16 32x32 48x48" href="favicon.ico">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/mark.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Picoport">
@@ -22,6 +31,7 @@
   <meta property="og:image:alt" content="Picoport — HTTPS tunnels on your own domain. A penguin flies through an orange portal above a lighthouse.">
 
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@theLazyLuigi">
   <meta name="twitter:title" content="Picoport — Open-source HTTPS tunnels for localhost">
   <meta name="twitter:description" content="Give localhost an HTTPS URL on your own domain. Test webhooks and share password-protected previews with Picoport, a Rust CLI powered by Cloudflare Workers.">
   <meta name="twitter:image" content="https://picoport.github.io/assets/picoport-social.png">
@@ -38,8 +48,6 @@
     }
   </script>
 
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
 </head>
 <body id="top">
@@ -74,7 +82,7 @@
         </div>
         <picture class="art">
           <source media="(prefers-reduced-motion: reduce)" srcset="assets/flight.svg#still">
-          <img src="assets/flight.svg" alt="The Picoport penguin flies through an orange portal over a seaside lighthouse." width="740" height="640">
+          <img src="assets/flight.svg" fetchpriority="high" alt="The Picoport penguin flies through an orange portal over a seaside lighthouse." width="740" height="640">
         </picture>
       </div>
     </section>
