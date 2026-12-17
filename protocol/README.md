@@ -41,3 +41,5 @@ The CLI advertises support with `X-Picoport-Flow-Control: 1` on the authenticate
 The window is an initial byte allowance for the response payload of that ID. The CLI accepts windows from 64 KiB to 4 MiB. Subtract each binary payload length, excluding the ID. Pause that response when it lacks credit. Other streams, cancellation and heartbeats must keep running. Headers and the final `end` frame do not consume credit.
 
 As the visitor drains the response, the relay returns bytes with `{"type":"credit","id":1,"bytes":262144}`. The relay batches grants of at least one quarter of the window. Queued bytes plus outstanding credit must never exceed the window. Discard unused credit on completion or cancellation.
+
+If the CLI has more response data ready but receives no credit for 120 consecutive seconds, it closes that origin response and sends an `error` frame for its ID. This frees the slot even when a visitor disappears without a cancellation. Each new grant allows the stream to progress again and resets the wait. There is no total response deadline. This timer does not run while waiting for the origin to produce data.

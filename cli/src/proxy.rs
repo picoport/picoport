@@ -21,6 +21,7 @@ const MAX_CHUNK: usize = 64 * 1024;
 const MAX_WINDOW: usize = 4 * 1024 * 1024;
 const MAX_WS_MESSAGE: usize = 1024 * 1024;
 const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
+const CREDIT_TIMEOUT: Duration = Duration::from_secs(120);
 
 type Headers = Vec<(String, String)>;
 
@@ -94,7 +95,11 @@ impl ResponseWindow {
     async fn take(&self, limit: usize) -> Result<usize> {
         // Split an origin chunk at the window boundary. Waiting for the whole
         // chunk could deadlock if the relay batches credits until it drains.
-        self.credit.acquire().await?.forget();
+        // An abandoned reader may never send cancel. Only time out while we
+        // have payload ready and the relay has granted no space to send it.
+        tokio::time::timeout(CREDIT_TIMEOUT, self.credit.acquire())
+            .await??
+            .forget();
         let extra = (limit - 1).min(self.credit.available_permits());
         if extra != 0 {
             self.credit.try_acquire_many(extra as u32)?.forget();
@@ -333,6 +338,71 @@ mod tests {
         window.grant(usize::MAX);
         assert_eq!(window.take(MAX_CHUNK).await?, MAX_CHUNK);
         assert!(window.take(1).now_or_never().is_none());
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_continuous_credit_starvation_times_out() -> Result<()> {
+        use tokio::time::{Instant, sleep};
+
+        let window = ResponseWindow::new(MAX_CHUNK);
+        assert_eq!(window.take(MAX_CHUNK).await?, MAX_CHUNK);
+
+        // A slow reader that continues to make progress may outlive the deadline.
+        for _ in 0..2 {
+            let (result, ()) = tokio::join!(window.take(MAX_CHUNK), async {
+                sleep(CREDIT_TIMEOUT - Duration::from_secs(1)).await;
+                window.grant(1);
+            });
+            assert_eq!(result?, 1);
+        }
+
+        let start = Instant::now();
+        let err = window.take(1).await.unwrap_err();
+        assert!(err.is::<tokio::time::error::Elapsed>());
+        assert!(start.elapsed() >= CREDIT_TIMEOUT);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn stalled_reader_reports_failure_closes_origin_and_releases_slot() -> Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::time::{pause, resume};
+
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let (out, mut replies) = mpsc::channel(32);
+        let mut proxy = Proxy::new(listener.local_addr()?.port(), false, false, out)?;
+        let deadline = Duration::from_secs(3);
+        proxy.handle(windowed(1, MAX_CHUNK))?;
+        proxy.handle(Message::text(r#"{"type":"end","id":1}"#))?;
+        let (mut socket, _) = timeout(deadline, listener.accept()).await??;
+        let mut buf = [0; 1024];
+        assert!(timeout(deadline, socket.read(&mut buf)).await?? > 0);
+        // Keep the response incomplete. Only the credit timeout can end it.
+        socket
+            .write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Length: 262144\r\n\r\n")
+            .await?;
+        socket.write_all(&vec![7; MAX_CHUNK + 1]).await?;
+        let response = timeout(deadline, replies.recv()).await?.unwrap();
+        assert!(response.is_text());
+        let mut received = 0;
+        while received < MAX_CHUNK {
+            let frame = timeout(deadline, replies.recv()).await?.unwrap();
+            assert!(frame.is_binary());
+            received += frame.len() - 4;
+        }
+        assert_eq!(received, MAX_CHUNK);
+        pause();
+        let error = timeout(CREDIT_TIMEOUT + deadline, replies.recv()).await?;
+        resume();
+        assert_eq!(error, Some(failure(1)));
+        assert_eq!(timeout(deadline, socket.read(&mut buf)).await??, 0);
+        for id in 2..=MAX_EXCHANGES as u32 + 1 {
+            proxy.handle(request(id))?;
+        }
+        assert!(!proxy.exchanges.contains_key(&1));
+        assert_eq!(proxy.exchanges.len(), MAX_EXCHANGES);
+        assert!(replies.is_empty());
         Ok(())
     }
 

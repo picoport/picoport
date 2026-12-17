@@ -188,3 +188,28 @@ test("parallel request cap and disconnect unblock every pending exchange", async
   bridge.disconnect();
   assert.ok((await Promise.all(pending)).every((r) => r.status === 502));
 });
+
+test("a client credit timeout frees its slot without disturbing other readers", async () => {
+  const { bridge, get, headers, sent } = tunnel(true);
+  const stalled = get();
+  headers(1);
+  const body = (await stalled).body;
+  const chunk = new Uint8Array(64 * 1024);
+  for (let i = 0; i < sent[0].window / chunk.length; i++)
+    bridge.receive(packet(1, chunk).buffer);
+  const pending = Array.from({ length: 31 }, get);
+  assert.equal((await get()).status, 503);
+  bridge.receive('{"type":"error","id":1,"message":"origin unavailable"}');
+  await assert.rejects(new Response(body).arrayBuffer(), /interrupted/);
+  const next = get();
+  assert.equal(sent.at(-1).id, 33);
+  headers(33);
+  bridge.receive('{"type":"end","id":33}');
+  assert.equal((await next).status, 200);
+  headers(2);
+  bridge.receive(packet(2, new TextEncoder().encode("ok")).buffer);
+  bridge.receive('{"type":"end","id":2}');
+  assert.equal(await (await pending[0]).text(), "ok");
+  bridge.disconnect();
+  await Promise.all(pending);
+});

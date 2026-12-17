@@ -30,12 +30,17 @@ Le relais supprime les en-têtes de transport et les valeurs de routage fournies
 | --- | --- |
 | Échanges simultanés par tunnel | 32, y compris les WebSockets applicatifs |
 | Corps d’une requête HTTP | 8 Mio, assemblé côté client avant l’appel local |
-| Réponse HTTP | Par blocs de 64 Kio maximum, avec interruption si le consommateur accumule trop de retard |
+| Réponse HTTP | Blocs de 64 Kio maximum. Avec le contrôle de débit négocié, chaque réponse dispose de sa propre fenêtre de 1 Mio |
+| Réponse bloquée | Le client libère l’échange après 120 s consécutives sans autorisation de transmettre alors que des données sont prêtes |
 | Message WebSocket applicatif | 1 Mio, texte ou binaire |
 | Attente des en-têtes | 30 s côté relais, à partir de l’ouverture de l’échange |
 | Durée explicite | De 1 seconde à 7 jours |
 
 HTTP et WebSockets sont les protocoles pris en charge. La version actuelle ne propose ni tunnel TCP brut, ni transfert de trailers HTTP, ni reproduction exacte des codes de fermeture des WebSockets applicatifs. Les limites de la plateforme Cloudflare et les règles de la zone restent applicables.
+
+Le délai de 120 s ne limite ni la durée totale de lecture ni l’attente de nouvelles données de l’origine. À chaque reprise du transfert, le compteur repart de zéro. Une longue pause peut nécessiter de relancer la lecture si le navigateur a cessé de recevoir la vidéo.
+
+Une page peut utiliser plusieurs places pour ses images et ses flux vidéo. Lorsque les 32 places sont occupées, le relais renvoie `503 Tunnel busy` aux nouvelles demandes. Comparer les mêmes requêtes à l’origine et à travers le tunnel pour distinguer cette saturation d’une erreur de l’application.
 
 ## Arrêt et disponibilité
 
