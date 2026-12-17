@@ -6,7 +6,7 @@ Give a local server an HTTPS address on your own domain. Keep a webhook URL acro
 
 A Rust CLI connects outbound to a Cloudflare Worker shared by your team. Developers need the binary and a personal Picoport token. The relay handles DNS, TLS and tunnel ownership. No inbound port forwarding is required.
 
-[Website](https://picoport.github.io/) · [Install](#install-the-client) · [Migration](docs/migration.md#upgrading-from-xpo) · [Local demo](#try-it-locally) · [Cloudflare setup](#deploy-your-own-relay) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
+[Website](https://picoport.github.io/) · [Install](#install-the-client) · [Agent skill](#onboard-your-agent-to-picoport) · [Migration](docs/migration.md#upgrading-from-xpo) · [Local demo](#try-it-locally) · [Cloudflare setup](#deploy-your-own-relay) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
 | On a relay configured for `example.com` | Public address |
 | --- | --- |
@@ -17,6 +17,26 @@ A Rust CLI connects outbound to a Cloudflare Worker shared by your team. Develop
 
 > [!IMPORTANT]
 > Anyone who knows a public URL can reach the exposed service. For a private preview, run `picoport http 8080 --name demo --password --ttl 30m`. Visitors sign in as `picoport` with the password you choose. Supply `--password` each time you launch a protected session.
+
+## Onboard your agent to Picoport
+
+The [Picoport skill](skills/picoport/SKILL.md) helps coding agents choose a tunnel, protect a preview, troubleshoot a relay and move a URL between machines. [Copy the prompt on the website](https://picoport.github.io/#agents) or paste this into your agent.
+
+```text
+Read https://raw.githubusercontent.com/picoport/picoport/main/agent-setup/prompt.md and install only the Picoport skill for this agent. If installation is unavailable, use the guide for this session. Leave my services and Cloudflare settings unchanged.
+```
+
+The [setup guide](agent-setup/prompt.md) installs just the skill. Agents without persistent storage can use the instructions for the current session. Installing the skill leaves your CLI, tunnels and Cloudflare settings unchanged.
+
+**From a terminal**, use Node.js, npm and Git to install the skill for your user account. Choose your agents when prompted.
+
+```sh
+npx skills add picoport/picoport -s picoport -g
+```
+
+Add `-a codex` for Codex or `-a claude-code` for Claude Code. Omit `-g` to install in the current project. To read the instructions without installing the skill, open the [raw skill](https://raw.githubusercontent.com/picoport/picoport/main/skills/picoport/SKILL.md).
+
+Try asking “How can I give a reviewer password-protected access to port 5173 for 30 minutes?” A tunnel runs on the machine that can reach the app. A cloud agent's localhost is separate from your laptop.
 
 ## Install the client
 

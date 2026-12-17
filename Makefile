@@ -16,7 +16,7 @@ release:
 site:
 	git archive --format=zip --prefix=picoport/ -o site/picoport-source.zip HEAD \
 		cli worker tests docs protocol LICENSE README.md PLAN.md Makefile .gitignore .nvmrc \
-		Activer-Picoport.command Activer-XPO.command site
+		Activer-Picoport.command Activer-XPO.command site agent-setup skills
 
 test-e2e: build
 	node --test tests/e2e.mjs
