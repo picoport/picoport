@@ -20,6 +20,20 @@ Both **Onboard your agent to Picoport** buttons copy the text in the prompt prev
 
 Run `npx skills add . --list` from the repository root to verify discovery without installing the skill. Check both buttons with clipboard access allowed and blocked. When copying is unavailable, the prompt should be visible and selected. Verify the raw guide and skill on the main branch before publishing the site.
 
+## Search and link previews
+
+The static head in [index.html](../site/index.html) contains the search description, canonical URL, WebSite data, Open Graph tags and X card. The [1200 × 630 PNG](../site/assets/picoport-social.png) uses the site's font and the still frame of the flying penguin. The [card layout](social-card.html) stays outside the published site.
+
+To refresh the image, run these commands from the repository root with Node.js and npm. The PNG is checked in, so publishing does not require Playwright.
+
+```sh
+npx playwright install chromium
+npx playwright screenshot --viewport-size=1200,630 docs/social-card.html site/assets/picoport-social.png
+node --test tests/site.test.mjs
+```
+
+Check the image at thumbnail size. If the design changes, update both image descriptions in the HTML. After publishing, verify that the [public image](https://picoport.github.io/assets/picoport-social.png) loads directly. The [Meta Sharing Debugger](https://developers.facebook.com/tools/debug/) can refresh an older preview for `https://picoport.github.io/`.
+
 ## GitHub Pages
 
 The [Picoport website](https://picoport.github.io/) is published from the root of `main` in [picoport/picoport.github.io](https://github.com/picoport/picoport.github.io). The [project repository](https://github.com/picoport/picoport) contains the source files for both the tool and the website.
